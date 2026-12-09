@@ -1,0 +1,51 @@
+{
+    "model_type": "RandomForestClassifier",
+    "training_dataset": "water_quality_dataset_cleaned.csv",
+    "training_date": "2026-12-09 04:20:16",
+    "features": [
+        "pH",
+        "Turbidity_NTU",
+        "TDS_ppm"
+    ],
+    "target": "Label",
+    "training_samples_count": 80640,
+    "testing_samples_count": 20160,
+    "random_state": 43,
+    "hyperparameters": {
+        "bootstrap": true,
+        "ccp_alpha": 0.0,
+        "class_weight": "balanced",
+        "criterion": "gini",
+        "max_depth": null,
+        "max_features": "sqrt",
+        "max_leaf_nodes": null,
+        "max_samples": null,
+        "min_impurity_decrease": 0.0,
+        "min_samples_leaf": 1,
+        "min_samples_split": 2,
+        "min_weight_fraction_leaf": 0.0,
+        "monotonic_cst": null,
+        "n_estimators": 50,
+        "n_jobs": -1,
+        "oob_score": false,
+        "random_state": 43,
+        "verbose": 0,
+        "warm_start": false
+    },
+    "metrics": {
+        "accuracy": 0.9999503968253968,
+        "precision_safe": 1.0,
+        "recall_safe": 0.999834656084656,
+        "f1_safe": 0.9999173212071104,
+        "roc_auc": 0.9999999882834527
+    },
+    "cross_validation": {
+        "mean_f1": 0.999876003164542,
+        "std_f1": 4.130736822350548e-05
+    },
+    "feature_importances": {
+        "pH": 0.14294295880588534,
+        "Turbidity_NTU": 0.4854804496429699,
+        "TDS_ppm": 0.3715765915511448
+    }
+}
