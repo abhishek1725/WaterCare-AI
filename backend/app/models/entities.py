@@ -12,6 +12,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Index,
+    Integer,
     String,
     Text,
     UniqueConstraint,
@@ -26,6 +27,9 @@ class Profile(Base, TimestampMixin):
     __tablename__ = "profiles"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=new_uuid)
+    supabase_user_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid(as_uuid=True), unique=True, nullable=True, index=True
+    )
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
     full_name: Mapped[str] = mapped_column(String(200), nullable=False)
     role: Mapped[str] = mapped_column(String(20), nullable=False, default="owner", index=True)
@@ -36,10 +40,19 @@ class Profile(Base, TimestampMixin):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     email_notifications_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     preferred_unit_system: Mapped[str] = mapped_column(String(20), default="metric", nullable=False)
+    platform_role: Mapped[str] = mapped_column(String(40), default="user", nullable=False, index=True)
+    token_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    last_login_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    failed_login_attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    last_failed_login_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     # Local auth fields (unused when Supabase Auth handles credentials)
     password_hash: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     reset_token_hash: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     reset_token_expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    @property
+    def is_platform_super_admin(self) -> bool:
+        return self.platform_role == "super_admin" or self.role == "admin"
 
     houses: Mapped[list["House"]] = relationship(
         back_populates="owner", cascade="all, delete-orphan", foreign_keys="House.owner_id"
@@ -70,6 +83,17 @@ class House(Base, TimestampMixin):
     description: Mapped[str] = mapped_column(Text, default="", nullable=False)
     registration_date: Mapped[date] = mapped_column(Date, default=date.today, nullable=False)
     is_sample_data: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    organization_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("organizations.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    site_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("organization_sites.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    facility_type: Mapped[str] = mapped_column(String(60), default="House", nullable=False)
+    administrative_area_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("administrative_areas.id", ondelete="SET NULL"), nullable=True
+    )
+    custom_fields_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
 
     owner: Mapped["Profile"] = relationship(back_populates="houses", foreign_keys=[owner_id])
     members: Mapped[list["HouseMember"]] = relationship(
@@ -122,6 +146,13 @@ class WaterSource(Base, TimestampMixin):
     source_type: Mapped[str] = mapped_column(String(60), nullable=False)
     description: Mapped[str] = mapped_column(Text, default="", nullable=False)
     is_primary: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    organization_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("organizations.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    site_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("organization_sites.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    custom_source_type: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
 
     house: Mapped["House"] = relationship(back_populates="water_sources")
 
@@ -146,8 +177,26 @@ class IoTDevice(Base, TimestampMixin):
     api_key_hash: Mapped[str] = mapped_column(String(128), nullable=False)
     api_key_prefix: Mapped[str] = mapped_column(String(24), nullable=False)
     status: Mapped[str] = mapped_column(String(20), default="PROVISIONED", nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     is_simulated: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     last_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    expected_interval_minutes: Mapped[int] = mapped_column(Integer, default=15, nullable=False)
+    disconnect_threshold_minutes: Mapped[int] = mapped_column(Integer, default=15, nullable=False)
+    last_calibrated_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    calibration_interval_days: Mapped[int] = mapped_column(Integer, default=30, nullable=False)
+    consecutive_error_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    organization_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("organizations.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    site_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("organization_sites.id", ondelete="SET NULL"), nullable=True
+    )
+    storage_facility_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("storage_facilities.id", ondelete="SET NULL"), nullable=True
+    )
+    sampling_point_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("sampling_points.id", ondelete="SET NULL"), nullable=True
+    )
 
     house: Mapped["House"] = relationship(back_populates="iot_devices")
 
@@ -187,6 +236,18 @@ class WaterTest(Base, TimestampMixin):
     test_stage: Mapped[str] = mapped_column(String(30), default="INITIAL", nullable=False)
     original_test_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("water_tests.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    organization_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("organizations.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    site_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("organization_sites.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    storage_facility_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("storage_facilities.id", ondelete="SET NULL"), nullable=True
+    )
+    sampling_point_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("sampling_points.id", ondelete="SET NULL"), nullable=True
     )
 
     house: Mapped["House"] = relationship(back_populates="water_tests")
@@ -264,6 +325,12 @@ class Recommendation(Base, TimestampMixin):
     requires_lab_testing: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     summary: Mapped[str] = mapped_column(Text, nullable=False)
     items: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
+    decision_status: Mapped[str] = mapped_column(String(30), default="PENDING", nullable=False)
+    decision_notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    decided_by: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
+    )
+    decided_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
     test: Mapped["WaterTest"] = relationship(back_populates="recommendation")
 
@@ -287,7 +354,7 @@ class TreatmentRecord(Base, TimestampMixin):
     treatment_description: Mapped[str] = mapped_column(Text, default="", nullable=False)
     treatment_quantity_liters: Mapped[float] = mapped_column(Float, nullable=False)
     treatment_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
-    status: Mapped[str] = mapped_column(String(20), default="COMPLETED", nullable=False)
+    status: Mapped[str] = mapped_column(String(30), default="COMPLETED", nullable=False)
     performed_by: Mapped[str] = mapped_column(String(160), default="", nullable=False)
     materials_used: Mapped[str] = mapped_column(Text, default="", nullable=False)
     notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
@@ -295,6 +362,26 @@ class TreatmentRecord(Base, TimestampMixin):
     supporting_document_path: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     post_treatment_test_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("water_tests.id", ondelete="SET NULL"), nullable=True
+    )
+    # Intelligent Treatment Tracking & Verification fields
+    water_volume_liters: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    material_name: Mapped[str] = mapped_column(String(200), default="", nullable=False)
+    material_quantity: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    material_unit: Mapped[str] = mapped_column(String(40), default="", nullable=False)
+    dosage_reference: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    verification_status: Mapped[str] = mapped_column(String(40), default="UNVERIFIED", nullable=False)
+    verification_score: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    verification_summary: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    recommendation_snapshot_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    verification_findings_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    alternative_explanation: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    warning_acknowledged: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    acknowledged_by: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("profiles.id", ondelete="SET NULL"), nullable=True
+    )
+    acknowledged_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    organization_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("organizations.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
     house: Mapped["House"] = relationship(foreign_keys=[house_id])
@@ -329,6 +416,9 @@ class TreatmentComparison(Base, TimestampMixin):
     post_treatment_screening_result: Mapped[str] = mapped_column(String(40), nullable=False)
     comparison_summary_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
     final_conclusion: Mapped[str] = mapped_column(Text, nullable=False)
+    organization_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("organizations.id", ondelete="SET NULL"), nullable=True, index=True
+    )
 
     house: Mapped["House"] = relationship(foreign_keys=[house_id])
     original_test: Mapped["WaterTest"] = relationship(foreign_keys=[original_test_id])
@@ -366,6 +456,9 @@ class WaterQualityReport(Base, TimestampMixin):
     snapshot_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
     is_revoked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    organization_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("organizations.id", ondelete="SET NULL"), nullable=True, index=True
+    )
 
     test: Mapped["WaterTest"] = relationship(back_populates="reports")
     house: Mapped["House"] = relationship(back_populates="reports")
@@ -410,12 +503,22 @@ class Notification(Base, TimestampMixin):
     iot_device_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("iot_devices.id", ondelete="CASCADE"), nullable=True
     )
+    treatment_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("treatment_records.id", ondelete="CASCADE"), nullable=True
+    )
+    category: Mapped[str] = mapped_column(String(40), default="WATER_QUALITY", nullable=False)
+    dedup_key: Mapped[Optional[str]] = mapped_column(String(180), nullable=True, index=True)
+    link_path: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     notification_type: Mapped[str] = mapped_column(String(60), nullable=False)
     severity: Mapped[str] = mapped_column(String(20), default="info", nullable=False)
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     message: Mapped[str] = mapped_column(Text, nullable=False)
     is_read: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     email_status: Mapped[str] = mapped_column(String(30), default="NOT_CONFIGURED", nullable=False)
+    organization_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("organizations.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    scope: Mapped[str] = mapped_column(String(20), default="USER", nullable=False)
 
     user: Mapped["Profile"] = relationship(back_populates="notifications")
 
@@ -433,4 +536,69 @@ class AuditLog(Base):
     entity_id: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
     details: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
     ip_address: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    organization_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("organizations.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False, index=True)
+
+
+class WaterQualityAnomaly(Base):
+    __tablename__ = "water_quality_anomalies"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=new_uuid)
+    test_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("water_tests.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    previous_test_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("water_tests.id", ondelete="SET NULL"), nullable=True
+    )
+    house_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("houses.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    water_source_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("water_sources.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    water_source_label: Mapped[str] = mapped_column(String(80), default="", nullable=False)
+    parameter: Mapped[str] = mapped_column(String(40), nullable=False)
+    anomaly_type: Mapped[str] = mapped_column(String(60), nullable=False)
+    classification_kind: Mapped[str] = mapped_column(
+        String(40), default="STATISTICAL_ANOMALY", nullable=False
+    )
+    severity: Mapped[str] = mapped_column(String(20), default="warning", nullable=False)
+    previous_value: Mapped[float] = mapped_column(Float, nullable=False)
+    current_value: Mapped[float] = mapped_column(Float, nullable=False)
+    absolute_difference: Mapped[float] = mapped_column(Float, nullable=False)
+    percentage_change: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    previous_tested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    current_tested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    detection_reason: Mapped[str] = mapped_column(Text, nullable=False)
+    suggested_next_step: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False, index=True)
+
+    test: Mapped["WaterTest"] = relationship(foreign_keys=[test_id])
+    previous_test: Mapped[Optional["WaterTest"]] = relationship(foreign_keys=[previous_test_id])
+    house: Mapped["House"] = relationship(foreign_keys=[house_id])
+
+
+from app.models.org_entities import (  # noqa: E402, F401
+    AdministrativeArea,
+    Organization,
+    OrganizationEnrollment,
+    OrganizationInvitation,
+    OrganizationJoinRequest,
+    OrganizationLocationAssignment,
+    OrganizationMember,
+    OrganizationPermission,
+    OrganizationRole,
+    OrganizationSite,
+    OrganizationType,
+    OrganizationTypeField,
+    OrganizationTypeModule,
+    PlatformConfig,
+    PlatformPermission,
+    PlatformRole,
+    SamplingPoint,
+    StorageFacility,
+    SupportAccessGrant,
+    WaterDistributionConnection,
+)

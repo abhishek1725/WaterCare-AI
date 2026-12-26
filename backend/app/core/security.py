@@ -40,7 +40,16 @@ def verify_password(password: str, stored_hash: Optional[str]) -> bool:
         return False
 
 
-def create_access_token(user_id: str, email: str, role: str, expires_minutes: Optional[int] = None) -> str:
+def create_access_token(
+    user_id: str,
+    email: str,
+    role: str,
+    expires_minutes: Optional[int] = None,
+    *,
+    token_version: int = 1,
+    platform_role: str = "user",
+    org_id: Optional[str] = None,
+) -> str:
     settings = get_settings()
     expire_delta = timedelta(minutes=expires_minutes or settings.jwt_access_token_expire_minutes)
     now = datetime.now(timezone.utc)
@@ -48,10 +57,14 @@ def create_access_token(user_id: str, email: str, role: str, expires_minutes: Op
         "sub": user_id,
         "email": email,
         "role": role,
+        "platform_role": platform_role,
+        "tv": token_version,
         "type": "access",
         "iat": int(now.timestamp()),
         "exp": int((now + expire_delta).timestamp()),
     }
+    if org_id is not None:
+        payload["org_id"] = str(org_id)
     return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
 
 
@@ -63,42 +76,66 @@ def decode_local_token(token: str) -> dict[str, Any]:
 def _get_jwks_client(supabase_url: str) -> PyJWKClient:
     jwks_url = f"{supabase_url.rstrip('/')}/auth/v1/.well-known/jwks.json"
     if jwks_url not in _jwks_client_cache:
-        _jwks_client_cache[jwks_url] = PyJWKClient(jwks_url)
+        _jwks_client_cache[jwks_url] = PyJWKClient(jwks_url, cache_keys=True, lifespan=300)
     return _jwks_client_cache[jwks_url]
 
 
 def decode_supabase_token(token: str) -> dict[str, Any]:
-    """Verify a Supabase Auth JWT using HS256 secret or JWKS public key."""
+    """Verify a Supabase Auth JWT signature, issuer, audience, and expiration using JWKS or HS256 secret."""
     settings = get_settings()
+    if not settings.supabase_url:
+        raise jwt.InvalidTokenError("Supabase URL is not configured for JWT verification.")
+
+    expected_issuer = f"{settings.supabase_url.rstrip('/')}/auth/v1"
     header = jwt.get_unverified_header(token)
-    alg = header.get("alg", "HS256")
-    if alg.startswith("HS") and settings.supabase_jwt_secret:
+    alg = str(header.get("alg") or "")
+
+    decode_kwargs: dict[str, Any] = {
+        "audience": "authenticated",
+        "issuer": expected_issuer,
+        "options": {"require": ["exp", "sub"]},
+    }
+
+    if alg in ("HS256", "HS384", "HS512"):
+        if not settings.supabase_jwt_secret:
+            raise jwt.InvalidTokenError("SUPABASE_JWT_SECRET is required to verify symmetric Supabase tokens.")
         return jwt.decode(
             token,
             settings.supabase_jwt_secret,
             algorithms=[alg],
-            options={"verify_aud": False},
+            **decode_kwargs,
         )
-    if settings.supabase_url:
+
+    if alg in ("RS256", "RS384", "RS512", "ES256", "ES384", "ES512"):
         jwks_client = _get_jwks_client(settings.supabase_url)
         signing_key = jwks_client.get_signing_key_from_jwt(token)
         return jwt.decode(
             token,
             signing_key.key,
             algorithms=[alg],
-            options={"verify_aud": False},
+            **decode_kwargs,
         )
-    raise jwt.InvalidTokenError("Supabase JWT verification is not configured.")
+
+    raise jwt.InvalidTokenError(f"Unsupported JWT signing algorithm: {alg or 'none'}")
 
 
 def decode_any_token(token: str) -> dict[str, Any]:
-    """Decode JWT using configured auth provider, with seamless fallback if needed."""
+    """Decode JWT using configured auth provider without masking expired or invalid Supabase tokens."""
     settings = get_settings()
     if settings.is_supabase_auth:
-        try:
+        header = jwt.get_unverified_header(token)
+        unverified = jwt.decode(token, options={"verify_signature": False})
+        iss = str(unverified.get("iss") or "")
+        aud = unverified.get("aud")
+        is_supabase_issued = (
+            iss.endswith("/auth/v1")
+            or aud == "authenticated"
+            or (isinstance(aud, list) and "authenticated" in aud)
+            or bool(header.get("kid"))
+        )
+        if is_supabase_issued:
             return decode_supabase_token(token)
-        except jwt.PyJWTError:
-            return decode_local_token(token)
+        return decode_local_token(token)
     return decode_local_token(token)
 
 

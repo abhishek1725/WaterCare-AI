@@ -83,6 +83,11 @@ def ingest_iot_payload(
     original_test_id=None,
 ) -> tuple[Optional[WaterTest], bool, str]:
     """Process an incoming IoT telemetry packet with dedup and invalid-reading protection."""
+    if not getattr(device, "is_active", True) or device.status == "INACTIVE":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This IoT device is currently deactivated and cannot ingest readings.",
+        )
     ts = validate_device_timestamp(recorded_at)
     house = db.query(House).filter(House.id == device.house_id).first()
     if not house:
@@ -114,16 +119,38 @@ def ingest_iot_payload(
 
     is_valid, reason = validate_iot_reading_bounds(ph, turbidity_ntu, tds_ppm)
     if not is_valid:
+        device.consecutive_error_count = (getattr(device, "consecutive_error_count", 0) or 0) + 1
+        device.status = "ERROR"
         create_notification(
             db,
             user_id=house.owner_id,
             house_id=house.id,
             iot_device_id=device.id,
+            category="IOT_DEVICE",
+            dedup_key=f"iot-invalid:{device.id}:{datetime.now(timezone.utc).strftime('%Y%m%d%H')}",
+            dedup_cooldown_hours=1,
             notification_type="INVALID_SENSOR_READING",
             severity="warning",
             title=f"Invalid sensor reading rejected ({device.device_name})",
-            message=f"{reason} Source: {data_source_type}.",
+            message=f"{reason} Source: {data_source_type}. (Device error, not water-quality deterioration.)",
         )
+        if device.consecutive_error_count >= 3:
+            create_notification(
+                db,
+                user_id=house.owner_id,
+                house_id=house.id,
+                iot_device_id=device.id,
+                category="IOT_DEVICE",
+                dedup_key=f"iot-repeat-err:{device.id}",
+                dedup_cooldown_hours=6,
+                notification_type="REPEATED_SENSOR_ERRORS",
+                severity="critical",
+                title=f"Repeated sensor errors: {device.device_name}",
+                message=(
+                    f"Device {device.device_uid} produced {device.consecutive_error_count} consecutive invalid "
+                    "sensor packets. Inspect wiring and probe calibration."
+                ),
+            )
         record_audit_log(
             db,
             actor_user_id=device.owner_id,
@@ -135,6 +162,8 @@ def ingest_iot_payload(
         )
         db.commit()
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=reason)
+
+    device.consecutive_error_count = 0
 
     test_record = execute_and_persist_water_test(
         db,
@@ -161,8 +190,8 @@ def ingest_iot_payload(
 
 
 def refresh_disconnected_devices(db: Session) -> list[IoTDevice]:
-    """Mark stale ONLINE devices as DISCONNECTED and raise notifications."""
-    cutoff = datetime.now(timezone.utc) - timedelta(minutes=DISCONNECT_THRESHOLD_MINUTES)
+    """Mark stale ONLINE devices as DISCONNECTED using configurable thresholds and raise notifications."""
+    now = datetime.now(timezone.utc)
     stale = (
         db.query(IoTDevice)
         .filter(IoTDevice.status == "ONLINE", IoTDevice.last_seen_at.isnot(None))
@@ -173,6 +202,12 @@ def refresh_disconnected_devices(db: Session) -> list[IoTDevice]:
         last_seen = dev.last_seen_at
         if last_seen and last_seen.tzinfo is None:
             last_seen = last_seen.replace(tzinfo=timezone.utc)
+        threshold_mins = max(
+            1,
+            getattr(dev, "disconnect_threshold_minutes", DISCONNECT_THRESHOLD_MINUTES) or DISCONNECT_THRESHOLD_MINUTES,
+            (getattr(dev, "expected_interval_minutes", DISCONNECT_THRESHOLD_MINUTES) or DISCONNECT_THRESHOLD_MINUTES) * 2,
+        )
+        cutoff = now - timedelta(minutes=threshold_mins)
         if last_seen and last_seen < cutoff:
             dev.status = "DISCONNECTED"
             create_notification(
@@ -180,12 +215,16 @@ def refresh_disconnected_devices(db: Session) -> list[IoTDevice]:
                 user_id=dev.owner_id,
                 house_id=dev.house_id,
                 iot_device_id=dev.id,
+                category="IOT_DEVICE",
+                dedup_key=f"iot-disconnect:{dev.id}:{last_seen.strftime('%Y%m%d%H')}",
+                dedup_cooldown_hours=6,
                 notification_type="SENSOR_DISCONNECTED",
                 severity="warning",
                 title=f"IoT sensor disconnected: {dev.device_name}",
                 message=(
-                    f"Device {dev.device_uid} has not reported telemetry since "
-                    f"{last_seen.strftime('%Y-%m-%d %H:%M UTC')}."
+                    f"Device {dev.device_uid} has not reported telemetry within its {threshold_mins}-minute "
+                    f"window (last seen {last_seen.strftime('%Y-%m-%d %H:%M UTC')}). "
+                    "This is a connectivity notice, not a water-quality warning."
                 ),
             )
             flagged.append(dev)

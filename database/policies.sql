@@ -254,6 +254,27 @@ DROP POLICY IF EXISTS audit_logs_select_admin_only ON public.audit_logs;
 CREATE POLICY audit_logs_select_admin_only ON public.audit_logs
     FOR SELECT USING (public.is_admin());
 
+-- 13b. WATER QUALITY ANOMALIES -----------------------------------------------
+ALTER TABLE public.water_quality_anomalies ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS anomalies_select_authorized ON public.water_quality_anomalies;
+CREATE POLICY anomalies_select_authorized ON public.water_quality_anomalies
+    FOR SELECT USING (
+        public.is_admin()
+        OR public.owns_house(house_id)
+        OR EXISTS (
+            SELECT 1 FROM public.house_members hm
+            WHERE hm.house_id = water_quality_anomalies.house_id
+              AND hm.user_id = auth.uid()
+              AND hm.can_view_history = TRUE
+        )
+    );
+
+DROP POLICY IF EXISTS anomalies_manage_owner_or_admin ON public.water_quality_anomalies;
+CREATE POLICY anomalies_manage_owner_or_admin ON public.water_quality_anomalies
+    FOR ALL USING (public.owns_house(house_id) OR public.is_admin())
+    WITH CHECK (public.owns_house(house_id) OR public.is_admin());
+
 -- Safe Public Verification RPC (exposes zero personal contact details) ------
 CREATE OR REPLACE FUNCTION public.verify_report_public(lookup_identifier TEXT)
 RETURNS TABLE (
@@ -284,3 +305,152 @@ BEGIN
     LIMIT 1;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- ============================================================================
+-- Two-Level Administration & Multi-Organization RLS Helper Functions & Policies
+-- ============================================================================
+
+CREATE OR REPLACE FUNCTION public.is_super_admin()
+RETURNS BOOLEAN AS $$
+    SELECT EXISTS (
+        SELECT 1 FROM public.profiles
+        WHERE id = auth.uid()
+          AND (platform_role = 'super_admin' OR role = 'admin')
+          AND is_active = TRUE
+    );
+$$ LANGUAGE sql STABLE SECURITY DEFINER;
+
+CREATE OR REPLACE FUNCTION public.is_org_member(target_org_id UUID)
+RETURNS BOOLEAN AS $$
+    SELECT EXISTS (
+        SELECT 1 FROM public.organization_members m
+        JOIN public.organizations o ON o.id = m.organization_id
+        WHERE m.organization_id = target_org_id
+          AND m.user_id = auth.uid()
+          AND m.status = 'ACTIVE'
+          AND o.status = 'ACTIVE'
+    );
+$$ LANGUAGE sql STABLE SECURITY DEFINER;
+
+CREATE OR REPLACE FUNCTION public.is_org_admin(target_org_id UUID)
+RETURNS BOOLEAN AS $$
+    SELECT EXISTS (
+        SELECT 1 FROM public.organization_members m
+        JOIN public.organizations o ON o.id = m.organization_id
+        WHERE m.organization_id = target_org_id
+          AND m.user_id = auth.uid()
+          AND m.role_code = 'org_admin'
+          AND m.status = 'ACTIVE'
+          AND o.status = 'ACTIVE'
+    );
+$$ LANGUAGE sql STABLE SECURITY DEFINER;
+
+CREATE OR REPLACE FUNCTION public.has_active_support_grant(target_org_id UUID)
+RETURNS BOOLEAN AS $$
+    SELECT public.is_super_admin() AND EXISTS (
+        SELECT 1 FROM public.support_access_grants g
+        WHERE g.organization_id = target_org_id
+          AND g.is_active = TRUE
+          AND g.revoked_at IS NULL
+          AND g.expires_at > NOW()
+          AND (g.granted_to_user_id IS NULL OR g.granted_to_user_id = auth.uid())
+    );
+$$ LANGUAGE sql STABLE SECURITY DEFINER;
+
+ALTER TABLE public.organization_types ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.organizations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.organization_members ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.organization_invitations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.organization_sites ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.storage_facilities ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.water_distribution_connections ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.sampling_points ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.organization_enrollments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.support_access_grants ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS org_types_read_all ON public.organization_types;
+CREATE POLICY org_types_read_all ON public.organization_types
+    FOR SELECT USING (is_active = TRUE OR public.is_super_admin());
+
+DROP POLICY IF EXISTS org_types_manage_super_admin ON public.organization_types;
+CREATE POLICY org_types_manage_super_admin ON public.organization_types
+    FOR ALL USING (public.is_super_admin())
+    WITH CHECK (public.is_super_admin());
+
+DROP POLICY IF EXISTS orgs_select_authorized ON public.organizations;
+CREATE POLICY orgs_select_authorized ON public.organizations
+    FOR SELECT USING (
+        public.is_super_admin()
+        OR created_by = auth.uid()
+        OR EXISTS (
+            SELECT 1 FROM public.organization_members m
+            WHERE m.organization_id = organizations.id
+              AND m.user_id = auth.uid()
+              AND m.status = 'ACTIVE'
+        )
+    );
+
+DROP POLICY IF EXISTS org_members_select_authorized ON public.organization_members;
+CREATE POLICY org_members_select_authorized ON public.organization_members
+    FOR SELECT USING (
+        user_id = auth.uid()
+        OR public.is_org_member(organization_id)
+        OR public.has_active_support_grant(organization_id)
+    );
+
+DROP POLICY IF EXISTS org_members_manage_org_admin ON public.organization_members;
+CREATE POLICY org_members_manage_org_admin ON public.organization_members
+    FOR ALL USING (public.is_org_admin(organization_id))
+    WITH CHECK (public.is_org_admin(organization_id));
+
+DROP POLICY IF EXISTS org_sites_select_authorized ON public.organization_sites;
+CREATE POLICY org_sites_select_authorized ON public.organization_sites
+    FOR SELECT USING (
+        public.is_org_member(organization_id)
+        OR public.has_active_support_grant(organization_id)
+    );
+
+DROP POLICY IF EXISTS storage_select_authorized ON public.storage_facilities;
+CREATE POLICY storage_select_authorized ON public.storage_facilities
+    FOR SELECT USING (
+        public.is_org_member(organization_id)
+        OR public.has_active_support_grant(organization_id)
+    );
+
+DROP POLICY IF EXISTS sampling_points_select_authorized ON public.sampling_points;
+CREATE POLICY sampling_points_select_authorized ON public.sampling_points
+    FOR SELECT USING (
+        public.is_org_member(organization_id)
+        OR public.has_active_support_grant(organization_id)
+    );
+
+DROP POLICY IF EXISTS support_grants_authorized ON public.support_access_grants;
+CREATE POLICY support_grants_authorized ON public.support_access_grants
+    FOR ALL USING (public.is_org_admin(organization_id) OR public.is_super_admin())
+    WITH CHECK (public.is_org_admin(organization_id));
+
+ALTER TABLE public.organization_join_requests ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS org_join_requests_authorized ON public.organization_join_requests;
+CREATE POLICY org_join_requests_authorized ON public.organization_join_requests
+    FOR ALL USING (
+        user_id = auth.uid()
+        OR public.is_org_admin(organization_id)
+    )
+    WITH CHECK (
+        user_id = auth.uid()
+        OR public.is_org_admin(organization_id)
+    );
+
+ALTER TABLE public.organization_location_assignments ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS org_location_assignments_select ON public.organization_location_assignments;
+CREATE POLICY org_location_assignments_select ON public.organization_location_assignments
+    FOR SELECT USING (
+        user_id = auth.uid()
+        OR public.is_org_member(organization_id)
+        OR public.has_active_support_grant(organization_id)
+    );
+DROP POLICY IF EXISTS org_location_assignments_manage ON public.organization_location_assignments;
+CREATE POLICY org_location_assignments_manage ON public.organization_location_assignments
+    FOR ALL USING (public.is_org_admin(organization_id))
+    WITH CHECK (public.is_org_admin(organization_id));
+

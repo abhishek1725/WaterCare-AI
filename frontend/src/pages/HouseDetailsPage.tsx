@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
@@ -16,8 +17,18 @@ import { apiRequest } from "../services/api";
 import { useAuth } from "../contexts/AuthContext";
 import type { HouseDetail, ReportRecord, TreatmentComparison, TreatmentRecord, WaterTest } from "../types";
 import { DataSourceBadge, ScreeningBadge } from "../components/StatusBadge";
+import {
+  formatLocaleDate,
+  formatLocaleDateTime,
+  translateOutcome,
+  translateScreeningStatus,
+  translateTreatmentMethod,
+  translateTreatmentStatus,
+  translateWaterSource,
+} from "../i18n/helpers";
 
 export const HouseDetailsPage: React.FC = () => {
+  const { t, i18n } = useTranslation(["houses", "common", "treatment"]);
   const { houseId } = useParams<{ houseId: string }>();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -72,11 +83,11 @@ export const HouseDetailsPage: React.FC = () => {
       apiRequest(`/api/houses/${houseId}`, { method: "PUT", body: JSON.stringify(payload) }),
     onSuccess: () => {
       setEditing(false);
-      setFeedback({ type: "ok", text: "House details updated." });
+      setFeedback({ type: "ok", text: t("houses:details.feedback.updated") });
       void queryClient.invalidateQueries({ queryKey: ["house", houseId] });
       void queryClient.invalidateQueries({ queryKey: ["houses"] });
     },
-    onError: (err: any) => setFeedback({ type: "err", text: err?.message || "Update failed." }),
+    onError: (err: any) => setFeedback({ type: "err", text: err?.message || t("houses:details.feedback.updateFailed") }),
   });
 
   const deleteHouseMutation = useMutation({
@@ -85,7 +96,7 @@ export const HouseDetailsPage: React.FC = () => {
       void queryClient.invalidateQueries({ queryKey: ["houses"] });
       navigate("/houses");
     },
-    onError: (err: any) => setFeedback({ type: "err", text: err?.message || "Delete failed." }),
+    onError: (err: any) => setFeedback({ type: "err", text: err?.message || t("houses:details.feedback.deleteFailed") }),
   });
 
   const addSourceMutation = useMutation({
@@ -96,10 +107,10 @@ export const HouseDetailsPage: React.FC = () => {
       }),
     onSuccess: () => {
       setSourceForm({ source_name: "", source_type: "Well", description: "", is_primary: false });
-      setFeedback({ type: "ok", text: "Water source added." });
+      setFeedback({ type: "ok", text: t("houses:details.feedback.sourceAdded") });
       void queryClient.invalidateQueries({ queryKey: ["house", houseId] });
     },
-    onError: (err: any) => setFeedback({ type: "err", text: err?.message || "Failed to add source." }),
+    onError: (err: any) => setFeedback({ type: "err", text: err?.message || t("houses:details.feedback.sourceFailed") }),
   });
 
   const assignTenantMutation = useMutation({
@@ -114,11 +125,11 @@ export const HouseDetailsPage: React.FC = () => {
       }),
     onSuccess: () => {
       setTenantEmail("");
-      setFeedback({ type: "ok", text: "Tenant assigned to property." });
+      setFeedback({ type: "ok", text: t("houses:details.feedback.tenantAssigned") });
       void queryClient.invalidateQueries({ queryKey: ["house", houseId] });
     },
     onError: (err: any) =>
-      setFeedback({ type: "err", text: err?.message || "Failed to assign tenant." }),
+      setFeedback({ type: "err", text: err?.message || t("houses:details.feedback.tenantFailed") }),
   });
 
   const removeMemberMutation = useMutation({
@@ -128,7 +139,7 @@ export const HouseDetailsPage: React.FC = () => {
   });
 
   if (isLoading || !house) {
-    return <div className="p-8 text-center text-slate-500">Loading property details...</div>;
+    return <div className="p-8 text-center text-slate-500 dark:text-slate-400">{t("houses:details.loading")}</div>;
   }
 
   const startEdit = () => {
@@ -150,34 +161,28 @@ export const HouseDetailsPage: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/houses"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
-          Back to Houses
+          {t("houses:details.backToHouses")}
         </Link>
         <div className="flex flex-wrap gap-2">
           {canManage && (
             <>
-              <Link
-                to={`/testing?houseId=${house.id}`}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-white water-gradient"
-              >
+              <Link to={`/testing?houseId=${house.id}`} className="wc-btn-primary px-3.5 py-2 text-xs">
                 <FlaskConical className="w-3.5 h-3.5" />
-                Run Water Test
+                {t("houses:details.runTest")}
               </Link>
-              <button
-                onClick={startEdit}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50"
-              >
+              <button onClick={startEdit} className="wc-btn-secondary px-3.5 py-2 text-xs">
                 <Edit3 className="w-3.5 h-3.5" />
-                Edit
+                {t("common:actions.edit")}
               </button>
               <button
                 onClick={() => setConfirmDelete(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/70 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 transition-colors"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                Delete
+                {t("common:actions.delete")}
               </button>
             </>
           )}
@@ -188,8 +193,8 @@ export const HouseDetailsPage: React.FC = () => {
         <div
           className={`rounded-xl p-3.5 text-sm flex items-center gap-2 border ${
             feedback.type === "ok"
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-              : "bg-rose-50 border-rose-200 text-rose-700"
+              ? "bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800/70 text-emerald-800 dark:text-emerald-200"
+              : "bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800/70 text-rose-700 dark:text-rose-300"
           }`}
         >
           <AlertCircle className="w-4 h-4 shrink-0" />
@@ -198,35 +203,35 @@ export const HouseDetailsPage: React.FC = () => {
       )}
 
       {confirmDelete && (
-        <div className="rounded-2xl bg-rose-50 border border-rose-300 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h3 className="text-sm font-bold text-rose-900">
-              Confirm permanent deletion of {house.house_name} ({house.property_id})?
+            <h3 className="text-sm font-bold text-rose-900 dark:text-rose-200">
+              {t("houses:details.confirmDeleteTitle", {
+                name: house.house_name,
+                propertyId: house.property_id,
+              })}
             </h3>
-            <p className="text-xs text-rose-700 mt-0.5">
-              This removes the property and all linked water tests, readings, and reports.
+            <p className="text-xs text-rose-700 dark:text-rose-300 mt-0.5">
+              {t("houses:details.confirmDeleteDesc")}
             </p>
           </div>
           <div className="flex gap-2">
-            <button
-              onClick={() => setConfirmDelete(false)}
-              className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-300 text-slate-700"
-            >
-              Cancel
+            <button onClick={() => setConfirmDelete(false)} className="wc-btn-secondary px-3.5 py-2 text-xs">
+              {t("common:actions.cancel")}
             </button>
             <button
               onClick={() => deleteHouseMutation.mutate()}
               disabled={deleteHouseMutation.isPending}
-              className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700"
+              className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-600 text-white hover:bg-rose-700 transition-colors"
             >
-              {deleteHouseMutation.isPending ? "Deleting..." : "Yes, Delete House"}
+              {deleteHouseMutation.isPending ? t("common:actions.deleting") : t("houses:details.confirmDeleteBtn")}
             </button>
           </div>
         </div>
       )}
 
       {/* Property Overview or Edit Form */}
-      <div className="rounded-2xl bg-white border border-slate-200 p-6">
+      <div className="wc-card p-6">
         {editing ? (
           <form
             onSubmit={(e) => {
@@ -235,58 +240,60 @@ export const HouseDetailsPage: React.FC = () => {
             }}
             className="space-y-4"
           >
-            <h2 className="text-lg font-bold text-slate-900">Edit House Details</h2>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+              {t("houses:details.editTitle")}
+            </h2>
             <div className="grid sm:grid-cols-2 gap-4">
               <input
                 required
                 value={editForm.house_name}
                 onChange={(e) => setEditForm({ ...editForm, house_name: e.target.value })}
-                placeholder="House Name"
-                className="px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                placeholder={t("houses:register.houseName")}
+                className="wc-input py-2"
               />
               <input
                 required
                 value={editForm.owner_name}
                 onChange={(e) => setEditForm({ ...editForm, owner_name: e.target.value })}
-                placeholder="Owner Name"
-                className="px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                placeholder={t("houses:register.ownerName")}
+                className="wc-input py-2"
               />
               <input
                 required
                 value={editForm.address}
                 onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
-                placeholder="Address"
-                className="px-3 py-2 rounded-xl border border-slate-300 text-sm sm:col-span-2"
+                placeholder={t("houses:register.address")}
+                className="wc-input py-2 sm:col-span-2"
               />
               <input
                 required
                 value={editForm.district}
                 onChange={(e) => setEditForm({ ...editForm, district: e.target.value })}
-                placeholder="District"
-                className="px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                placeholder={t("houses:register.district")}
+                className="wc-input py-2"
               />
               <input
                 required
                 value={editForm.state}
                 onChange={(e) => setEditForm({ ...editForm, state: e.target.value })}
-                placeholder="State"
-                className="px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                placeholder={t("houses:register.state")}
+                className="wc-input py-2"
               />
               <input
                 required
                 value={editForm.postal_code}
                 onChange={(e) => setEditForm({ ...editForm, postal_code: e.target.value })}
-                placeholder="Postal Code"
-                className="px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                placeholder={t("houses:register.postalCode")}
+                className="wc-input py-2"
               />
               <select
                 value={editForm.water_source}
                 onChange={(e) => setEditForm({ ...editForm, water_source: e.target.value })}
-                className="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
+                className="wc-select py-2"
               >
                 {["Well", "Borewell", "Municipal supply", "Water tank", "Other"].map((opt) => (
                   <option key={opt} value={opt}>
-                    {opt}
+                    {translateWaterSource(opt, t)}
                   </option>
                 ))}
               </select>
@@ -295,21 +302,18 @@ export const HouseDetailsPage: React.FC = () => {
               rows={2}
               value={editForm.description}
               onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+              className="wc-input py-2"
             />
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setEditing(false)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-300"
+                className="wc-btn-secondary px-4 py-2 text-xs"
               >
-                Cancel
+                {t("common:actions.cancel")}
               </button>
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-white water-gradient"
-              >
-                Save Changes
+              <button type="submit" className="wc-btn-primary px-4 py-2 text-xs">
+                {t("common:actions.saveChanges")}
               </button>
             </div>
           </form>
@@ -317,34 +321,50 @@ export const HouseDetailsPage: React.FC = () => {
           <div className="grid lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2 space-y-2">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-water-50 text-water-700 border border-water-200">
+                <span className="px-2.5 py-1 rounded-md text-xs font-bold bg-water-50 dark:bg-water-950/60 text-water-700 dark:text-water-300 border border-water-200 dark:border-water-800/70">
                   {house.property_id}
                 </span>
                 {house.latest_screening_result && (
                   <ScreeningBadge status={house.latest_screening_result} />
                 )}
               </div>
-              <h1 className="text-2xl font-bold text-slate-900 pt-1">{house.house_name}</h1>
-              <p className="text-sm text-slate-600">
-                Owner: <strong>{house.owner_name}</strong> • Primary Source:{" "}
-                <strong>{house.water_source}</strong>
+              <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100 pt-1">
+                {house.house_name}
+              </h1>
+              <p className="text-sm text-slate-600 dark:text-slate-300">
+                {t("houses:details.ownerPrefix")}{" "}
+                <strong className="text-slate-900 dark:text-slate-100">{house.owner_name}</strong>{" "}
+                • {t("houses:details.primarySourcePrefix")}{" "}
+                <strong className="text-slate-900 dark:text-slate-100">
+                  {translateWaterSource(house.water_source, t)}
+                </strong>
               </p>
-              <p className="text-sm text-slate-500">
+              <p className="text-sm text-slate-500 dark:text-slate-400">
                 {house.address}, {house.district}, {house.state} - {house.postal_code}
               </p>
-              {house.description && <p className="text-sm text-slate-600 pt-1">{house.description}</p>}
+              {house.description && (
+                <p className="text-sm text-slate-600 dark:text-slate-300 pt-1">{house.description}</p>
+              )}
             </div>
-            <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-4 grid grid-cols-2 gap-3 text-center self-start">
+            <div className="wc-card-muted p-4 grid grid-cols-2 gap-3 text-center self-start">
               <div>
-                <div className="text-xs text-slate-500">Total Tests</div>
-                <div className="text-2xl font-bold text-slate-900 mt-1">{house.total_tests}</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  {t("houses:details.totalTests")}
+                </div>
+                <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">
+                  {house.total_tests}
+                </div>
               </div>
               <div>
-                <div className="text-xs text-slate-500">Reports</div>
-                <div className="text-2xl font-bold text-slate-900 mt-1">{house.total_reports}</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  {t("houses:details.reports")}
+                </div>
+                <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1">
+                  {house.total_reports}
+                </div>
               </div>
-              <div className="col-span-2 text-xs text-slate-500 pt-2 border-t border-slate-200">
-                Registered: {house.registration_date}
+              <div className="col-span-2 text-xs text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-200 dark:border-slate-700">
+                {t("houses:details.registeredPrefix")} {formatLocaleDate(house.registration_date, i18n.language)}
               </div>
             </div>
           </div>
@@ -353,24 +373,30 @@ export const HouseDetailsPage: React.FC = () => {
 
       {/* Water Sources & Tenant Assignment */}
       <div className="grid lg:grid-cols-2 gap-6">
-        <div className="rounded-2xl bg-white border border-slate-200 p-5 space-y-4">
+        <div className="wc-card p-5 space-y-4">
           <div className="flex items-center gap-2">
-            <Droplets className="w-4 h-4 text-water-600" />
-            <h2 className="text-base font-bold text-slate-900">Water Sources</h2>
+            <Droplets className="w-4 h-4 text-water-600 dark:text-water-400" />
+            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+              {t("houses:details.waterSources")}
+            </h2>
           </div>
           <div className="space-y-2">
             {house.water_sources.map((src) => (
               <div
                 key={src.id}
-                className="rounded-xl border border-slate-200 px-3.5 py-2.5 flex items-center justify-between text-sm"
+                className="wc-card-muted px-3.5 py-2.5 flex items-center justify-between text-sm"
               >
                 <div>
-                  <span className="font-semibold text-slate-900">{src.source_name}</span>
-                  <span className="text-xs text-slate-500 ml-2">({src.source_type})</span>
+                  <span className="font-semibold text-slate-900 dark:text-slate-100">
+                    {src.source_name}
+                  </span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400 ml-2">
+                    ({translateWaterSource(src.source_type, t)})
+                  </span>
                 </div>
                 {src.is_primary && (
-                  <span className="px-2 py-0.5 text-[10px] font-bold bg-water-50 text-water-700 rounded-md">
-                    PRIMARY
+                  <span className="px-2 py-0.5 text-[10px] font-bold bg-water-50 dark:bg-water-950/60 text-water-700 dark:text-water-300 border border-water-200/70 dark:border-water-800/70 rounded-md">
+                    {t("houses:details.primaryBadge")}
                   </span>
                 )}
               </div>
@@ -383,61 +409,64 @@ export const HouseDetailsPage: React.FC = () => {
                 e.preventDefault();
                 addSourceMutation.mutate();
               }}
-              className="pt-3 border-t border-slate-100 grid sm:grid-cols-3 gap-2"
+              className="pt-3 border-t border-slate-100 dark:border-slate-800 grid sm:grid-cols-3 gap-2"
             >
               <input
                 required
                 value={sourceForm.source_name}
                 onChange={(e) => setSourceForm({ ...sourceForm, source_name: e.target.value })}
-                placeholder="New source name"
-                className="px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                placeholder={t("houses:details.newSourcePlaceholder")}
+                className="wc-input py-2 text-xs"
               />
               <select
                 value={sourceForm.source_type}
                 onChange={(e) => setSourceForm({ ...sourceForm, source_type: e.target.value })}
-                className="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                className="wc-select py-2 text-xs"
               >
                 {["Well", "Borewell", "Municipal supply", "Water tank", "Other"].map((opt) => (
                   <option key={opt} value={opt}>
-                    {opt}
+                    {translateWaterSource(opt, t)}
                   </option>
                 ))}
               </select>
-              <button
-                type="submit"
-                className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold bg-water-600 text-white hover:bg-water-700"
-              >
+              <button type="submit" className="wc-btn-primary py-2 text-xs">
                 <Plus className="w-3.5 h-3.5" />
-                Add Source
+                {t("houses:details.addSource")}
               </button>
             </form>
           )}
         </div>
 
-        <div className="rounded-2xl bg-white border border-slate-200 p-5 space-y-4">
+        <div className="wc-card p-5 space-y-4">
           <div className="flex items-center gap-2">
-            <UserPlus className="w-4 h-4 text-water-600" />
-            <h2 className="text-base font-bold text-slate-900">Assigned Tenants & Members</h2>
+            <UserPlus className="w-4 h-4 text-water-600 dark:text-water-400" />
+            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+              {t("houses:details.assignedTenants")}
+            </h2>
           </div>
           {house.members.length === 0 ? (
-            <p className="text-sm text-slate-500">No tenants assigned to this property yet.</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              {t("houses:details.noTenants")}
+            </p>
           ) : (
             <div className="space-y-2">
               {house.members.map((m) => (
                 <div
                   key={m.id}
-                  className="rounded-xl border border-slate-200 px-3.5 py-2.5 flex items-center justify-between text-sm"
+                  className="wc-card-muted px-3.5 py-2.5 flex items-center justify-between text-sm"
                 >
                   <div>
-                    <div className="font-semibold text-slate-900">{m.user_name}</div>
-                    <div className="text-xs text-slate-500">{m.user_email}</div>
+                    <div className="font-semibold text-slate-900 dark:text-slate-100">
+                      {m.user_name}
+                    </div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">{m.user_email}</div>
                   </div>
                   {canManage && (
                     <button
                       onClick={() => removeMemberMutation.mutate(m.id)}
-                      className="text-xs font-semibold text-rose-600 hover:text-rose-800"
+                      className="text-xs font-semibold text-rose-600 dark:text-rose-400 hover:text-rose-800 dark:hover:text-rose-300"
                     >
-                      Revoke
+                      {t("houses:details.revoke")}
                     </button>
                   )}
                 </div>
@@ -451,21 +480,21 @@ export const HouseDetailsPage: React.FC = () => {
                 e.preventDefault();
                 assignTenantMutation.mutate();
               }}
-              className="pt-3 border-t border-slate-100 flex gap-2"
+              className="pt-3 border-t border-slate-100 dark:border-slate-800 flex gap-2"
             >
               <input
                 type="email"
                 required
                 value={tenantEmail}
                 onChange={(e) => setTenantEmail(e.target.value)}
-                placeholder="Registered tenant email address..."
-                className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                placeholder={t("houses:details.tenantEmailPlaceholder")}
+                className="wc-input py-2 text-xs flex-1"
               />
               <button
                 type="submit"
-                className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-tealcare-600 text-white hover:bg-tealcare-700"
+                className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-tealcare-600 hover:bg-tealcare-700 text-white transition-colors shrink-0"
               >
-                Assign Tenant
+                {t("houses:details.assignTenant")}
               </button>
             </form>
           )}
@@ -474,27 +503,29 @@ export const HouseDetailsPage: React.FC = () => {
 
       {/* History & Reports */}
       <div className="grid lg:grid-cols-2 gap-6">
-        <div className="rounded-2xl bg-white border border-slate-200 p-5">
-          <h2 className="text-base font-bold text-slate-900 mb-3">Water Quality History</h2>
+        <div className="wc-card p-5">
+          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 mb-3">
+            {t("houses:details.historyTitle")}
+          </h2>
           {tests.length === 0 ? (
-            <p className="text-sm text-slate-500">No tests recorded for this house yet.</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              {t("houses:details.noTests")}
+            </p>
           ) : (
             <div className="space-y-2.5">
-              {tests.slice(0, 8).map((t) => (
-                <Link
-                  key={t.id}
-                  to={`/tests/${t.id}`}
-                  className="block rounded-xl border border-slate-200 p-3 hover:border-water-300"
-                >
+              {tests.slice(0, 8).map((tItem) => (
+                <Link key={tItem.id} to={`/tests/${tItem.id}`} className="wc-card-hover block p-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-slate-800">{t.test_code}</span>
-                    <ScreeningBadge status={t.overall_screening_result} />
-                  </div>
-                  <div className="flex items-center justify-between text-xs text-slate-500 mt-1.5">
-                    <span>
-                      pH {t.ph} • {t.turbidity_ntu} NTU • {t.tds_ppm} ppm
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                      {tItem.test_code}
                     </span>
-                    <DataSourceBadge sourceType={t.data_source_type} isSample={t.is_sample_data} />
+                    <ScreeningBadge status={tItem.overall_screening_result} />
+                  </div>
+                  <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mt-1.5">
+                    <span>
+                      pH {tItem.ph} • {tItem.turbidity_ntu} NTU • {tItem.tds_ppm} ppm
+                    </span>
+                    <DataSourceBadge sourceType={tItem.data_source_type} isSample={tItem.is_sample_data} />
                   </div>
                 </Link>
               ))}
@@ -502,27 +533,29 @@ export const HouseDetailsPage: React.FC = () => {
           )}
         </div>
 
-        <div className="rounded-2xl bg-white border border-slate-200 p-5">
+        <div className="wc-card p-5">
           <div className="flex items-center gap-2 mb-3">
-            <FileText className="w-4 h-4 text-water-600" />
-            <h2 className="text-base font-bold text-slate-900">Generated Screening Reports</h2>
+            <FileText className="w-4 h-4 text-water-600 dark:text-water-400" />
+            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+              {t("houses:details.reportsTitle")}
+            </h2>
           </div>
           {reports.length === 0 ? (
-            <p className="text-sm text-slate-500">No reports generated for this house yet.</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              {t("houses:details.noReports")}
+            </p>
           ) : (
             <div className="space-y-2.5">
               {reports.map((r) => (
-                <Link
-                  key={r.id}
-                  to={`/reports/${r.id}/preview`}
-                  className="block rounded-xl border border-slate-200 p-3 hover:border-water-300"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold text-water-700">{r.report_number}</span>
+                <Link key={r.id} to={`/reports/${r.id}/preview`} className="wc-card-hover block p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-water-700 dark:text-water-400">
+                      {r.report_number}
+                    </span>
                     <ScreeningBadge status={r.overall_screening_result} />
                   </div>
-                  <div className="text-xs text-slate-500 mt-1">
-                    Generated: {new Date(r.generated_at).toLocaleString()}
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    {t("houses:details.generatedPrefix")} {formatLocaleDateTime(r.generated_at, i18n.language)}
                   </div>
                 </Link>
               ))}
@@ -533,64 +566,71 @@ export const HouseDetailsPage: React.FC = () => {
 
       {/* Treatment & Retesting History */}
       <div className="grid lg:grid-cols-2 gap-6">
-        <div className="rounded-2xl bg-white border border-slate-200 p-5">
-          <h2 className="text-base font-bold text-slate-900 mb-3">
-            Treatment History ({treatments.length})
+        <div className="wc-card p-5">
+          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 mb-3">
+            {t("houses:details.treatmentHistory", { count: treatments.length })}
           </h2>
           {treatments.length === 0 ? (
-            <p className="text-sm text-slate-500">No treatment records logged for this house yet.</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              {t("houses:details.noTreatments")}
+            </p>
           ) : (
             <div className="space-y-2.5">
               {treatments.map((tr) => (
                 <div
                   key={tr.id}
-                  className="rounded-xl border border-slate-200 p-3 flex items-center justify-between gap-3"
+                  className="wc-card-muted p-3 flex flex-wrap items-center justify-between gap-3"
                 >
                   <div>
-                    <div className="text-sm font-bold text-slate-900">
-                      {tr.treatment_code} — {tr.treatment_method}
+                    <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                      {tr.treatment_code} — {translateTreatmentMethod(tr.treatment_method, t)}
                     </div>
-                    <div className="text-xs text-slate-500">
-                      {tr.treatment_quantity_liters} L • {tr.status} •{" "}
-                      {new Date(tr.treatment_date).toLocaleDateString()}
+                    <div className="text-xs text-slate-500 dark:text-slate-400">
+                      {tr.treatment_quantity_liters} {t("common:units.L")} •{" "}
+                      {translateTreatmentStatus(tr.status, t)} •{" "}
+                      {formatLocaleDate(tr.treatment_date, i18n.language)}
                     </div>
                   </div>
-                  {canManage && tr.status === "COMPLETED" && (
-                    <Link
-                      to={`/treatments/${tr.id}/post-test`}
-                      className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white water-gradient"
-                    >
-                      Perform Post-Treatment Test
-                    </Link>
-                  )}
+                  {canManage &&
+                    (tr.status === "COMPLETED" ||
+                      tr.status === "COMPLETED_VERIFIED" ||
+                      tr.status === "COMPLETED_WARNING") && (
+                      <Link
+                        to={`/treatments/${tr.id}/post-test`}
+                        className="wc-btn-primary px-3 py-1.5 text-xs"
+                      >
+                        {t("houses:details.performPostTest")}
+                      </Link>
+                    )}
                 </div>
               ))}
             </div>
           )}
         </div>
 
-        <div className="rounded-2xl bg-white border border-slate-200 p-5">
-          <h2 className="text-base font-bold text-slate-900 mb-3">
-            Before-and-After Comparisons ({comparisons.length})
+        <div className="wc-card p-5">
+          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 mb-3">
+            {t("houses:details.comparisonsTitle", { count: comparisons.length })}
           </h2>
           {comparisons.length === 0 ? (
-            <p className="text-sm text-slate-500">No post-treatment comparisons yet.</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              {t("houses:details.noComparisons")}
+            </p>
           ) : (
             <div className="space-y-2.5">
               {comparisons.map((c) => (
-                <Link
-                  key={c.id}
-                  to={`/comparisons/${c.id}`}
-                  className="block rounded-xl border border-slate-200 p-3 hover:border-water-300"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-bold text-water-700">{c.comparison_code}</span>
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-800">
-                      {c.overall_outcome}
+                <Link key={c.id} to={`/comparisons/${c.id}`} className="wc-card-hover block p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-water-700 dark:text-water-400">
+                      {c.comparison_code}
+                    </span>
+                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200">
+                      {translateOutcome(c.overall_outcome, t)}
                     </span>
                   </div>
-                  <div className="text-xs text-slate-500 mt-1">
-                    Post-treatment BIS: {c.post_treatment_screening_result}
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    {t("houses:details.postBisPrefix")}{" "}
+                    {translateScreeningStatus(c.post_treatment_screening_result, t)}
                   </div>
                 </Link>
               ))}

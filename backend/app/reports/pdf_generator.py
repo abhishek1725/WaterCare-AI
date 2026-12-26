@@ -169,9 +169,15 @@ def generate_screening_pdf(
     story.append(Paragraph("Property & Sample Information", section_style))
     meta_rows = [
         [
+            Paragraph("<b>Organization</b>", body_style),
+            Paragraph(str(snapshot.get("organization_name", "-")), body_style),
+            Paragraph("<b>Site / Location</b>", body_style),
+            Paragraph(str(snapshot.get("location_name", snapshot.get("house_name", "-"))), body_style),
+        ],
+        [
             Paragraph("<b>Property ID</b>", body_style),
             Paragraph(str(snapshot.get("property_id", "-")), body_style),
-            Paragraph("<b>House Name</b>", body_style),
+            Paragraph("<b>Facility / House</b>", body_style),
             Paragraph(str(snapshot.get("house_name", "-")), body_style),
         ],
         [
@@ -607,9 +613,15 @@ def generate_combined_comparison_pdf(
     meta_table = Table(
         [
             [
+                Paragraph("<b>Organization</b>", body_style),
+                Paragraph(str(snapshot.get("organization_name", "-")), body_style),
+                Paragraph("<b>Site / Location</b>", body_style),
+                Paragraph(str(snapshot.get("location_name", snapshot.get("house_name", "-"))), body_style),
+            ],
+            [
                 Paragraph("<b>Property ID</b>", body_style),
                 Paragraph(str(snapshot.get("property_id", "-")), body_style),
-                Paragraph("<b>House Name</b>", body_style),
+                Paragraph("<b>Facility / House</b>", body_style),
                 Paragraph(str(snapshot.get("house_name", "-")), body_style),
             ],
             [
@@ -791,3 +803,315 @@ def generate_combined_comparison_pdf(
 
     doc.build(story, onFirstPage=_draw_footer, onLaterPages=_draw_footer)
     return output_path
+
+
+_ML_STATUS_MAP = {
+    "Within acceptable limits": "സുരക്ഷിത പരിധിക്കുള്ളിൽ",
+    "Requires attention": "ശ്രദ്ധ ആവശ്യമാണ്",
+    "Outside reference limits": "അനുവദനീയ പരിധിക്ക് പുറത്താണ്",
+}
+
+_ML_PARAM_MAP = {
+    "pH": "pH നില",
+    "Turbidity": "കലക്കം (Turbidity)",
+    "TDS": "ലയിച്ച ആകെ ഘനപദാർത്ഥങ്ങൾ (TDS)",
+    "Multiple Parameters": "ഒന്നിലധികം ഘടകങ്ങൾ",
+    "General": "പൊതുവായത്",
+}
+
+_ML_OUTCOME_MAP = {
+    "Improved": "മെച്ചപ്പെട്ടു",
+    "Partially Improved": "ഭാഗികമായി മെച്ചപ്പെട്ടു",
+    "Deteriorated": "മോശമായി",
+    "No Significant Change": "പ്രകടമായ മാറ്റമില്ല",
+    "No significant change": "പ്രകടമായ മാറ്റമില്ല",
+}
+
+_ML_SOURCE_MAP = {
+    "Well": "കിണർ",
+    "Borewell": "കുഴൽക്കിണർ",
+    "Municipal supply": "മുനിസിപ്പൽ ജലവിതരണം",
+    "Water tank": "വാട്ടർ ടാങ്ക്",
+    "Other": "മറ്റുള്ളവ",
+}
+
+
+def _find_chromium_binary() -> str | None:
+    import shutil
+
+    candidates = [
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        shutil.which("msedge"),
+        shutil.which("chrome"),
+        shutil.which("chromium"),
+        shutil.which("google-chrome"),
+    ]
+    for path in candidates:
+        if path and Path(path).exists():
+            return str(path)
+    return None
+
+
+def _build_malayalam_html(
+    *,
+    report_number: str,
+    qr_payload_url: str,
+    snapshot: dict[str, Any],
+    report_type: str,
+) -> str:
+    import base64
+    import html
+
+    esc = html.escape
+    qr_b64 = base64.b64encode(build_qr_png_bytes(qr_payload_url)).decode("ascii")
+
+    is_comparison = report_type == "COMBINED_COMPARISON"
+    title_ml = (
+        "ശുദ്ധീകരണത്തിന് മുമ്പും ശേഷവുമുള്ള ജലഗുണനിലവാര താരതമ്യ റിപ്പോർട്ട്"
+        if is_comparison
+        else "AI-അധിഷ്ഠിത ജലഗുണനിലവാര പരിശോധനാ റിപ്പോർട്ട്"
+    )
+    overall_raw = str(snapshot.get("overall_screening_result", ""))
+    overall_ml = _ML_STATUS_MAP.get(overall_raw, overall_raw)
+    source_raw = str(snapshot.get("water_source", "-"))
+    source_ml = _ML_SOURCE_MAP.get(source_raw, source_raw)
+
+    ml_status = snapshot.get("ml_status", "NOT_AVAILABLE")
+    ml_val_status = snapshot.get("ml_validation_status", "PENDING_ARTIFACT")
+    if ml_status == "AVAILABLE":
+        ml_label = snapshot.get("ml_predicted_label") or "-"
+        ml_prob = snapshot.get("ml_probability_score")
+        ml_prob_txt = f"{ml_prob * 100:.1f}%" if ml_prob is not None else "-"
+        ml_text = (
+            f"വർഗ്ഗീകരണം: <b>{esc(str(ml_label))}</b> | ക്ലാസ് സ്കോർ: {esc(ml_prob_txt)} "
+            f"(ഇത് സുരക്ഷാ സാധ്യതയല്ല; {esc(str(ml_val_status))} — കൃത്രിമ ഡാറ്റയിൽ പരിശീലിപ്പിച്ചത്, BIS നിയമങ്ങളെ മറികടക്കില്ല)"
+        )
+    else:
+        ml_text = "ML മോഡൽ സംയോജനം കാത്തിരിക്കുന്നു (കൃത്രിമ ഫലങ്ങളൊന്നും സൃഷ്ടിച്ചിട്ടില്ല)."
+
+    limitation_ml = (
+        "ഈ വിലയിരുത്തൽ pH, കലക്കം (Turbidity), TDS എന്നിവയെ മാത്രം അടിസ്ഥാനമാക്കിയുള്ളതാണ്. "
+        "സൂക്ഷ്മജീവികളോ മറ്റ് രാസമാലിന്യങ്ങളോ പരിശോധിച്ചിട്ടില്ല. ഈ റിപ്പോർട്ട് കുടിവെള്ളത്തിന്റെ പൂർണ്ണമായ സുരക്ഷ ഉറപ്പാക്കുന്നില്ല."
+    )
+
+    body_sections = ""
+    if is_comparison and snapshot.get("comparison"):
+        comp = snapshot["comparison"]
+        assess = comp.get("comparative_assessment") or {}
+        trt = comp.get("treatment_details") or {}
+        outcome_raw = str(assess.get("overall_outcome", "-"))
+        outcome_ml = _ML_OUTCOME_MAP.get(outcome_raw, outcome_raw)
+        rows_html = ""
+        for p in assess.get("parameter_comparisons", []):
+            pname = _ML_PARAM_MAP.get(p.get("parameter", ""), p.get("parameter", ""))
+            ost = _ML_STATUS_MAP.get(p.get("original_status", ""), p.get("original_status", ""))
+            pst = _ML_STATUS_MAP.get(p.get("post_treatment_status", ""), p.get("post_treatment_status", ""))
+            cdir = _ML_OUTCOME_MAP.get(p.get("change_direction", ""), p.get("change_direction", ""))
+            diff_val = p.get("absolute_difference", 0)
+            pct = p.get("percentage_change")
+            pct_str = f"{pct}%" if pct is not None else "N/A"
+            rows_html += (
+                f"<tr><td><b>{esc(str(pname))}</b></td>"
+                f"<td>{esc(str(p.get('original_value')))} {esc(str(p.get('unit', '')))}<br><small>{esc(str(ost))}</small></td>"
+                f"<td>{esc(str(p.get('post_treatment_value')))} {esc(str(p.get('unit', '')))}<br><small>{esc(str(pst))}</small></td>"
+                f"<td>{esc(str(diff_val))} ({esc(pct_str)})</td>"
+                f"<td><b>{esc(str(cdir))}</b></td></tr>"
+            )
+        body_sections = f"""
+        <div class="box info">
+          <b>ശുദ്ധീകരണ വിവരങ്ങൾ:</b> {esc(str(trt.get('treatment_method', '-')))} ({esc(str(trt.get('treatment_quantity_liters', '-')))} L)
+          &nbsp;|&nbsp; <b>ആകെ താരതമ്യ ഫലം:</b> {esc(outcome_ml)}
+        </div>
+        <h2>D. ശുദ്ധീകരണത്തിന് മുമ്പും ശേഷവുമുള്ള താരതമ്യ പട്ടിക (BIS IS 10500:2012)</h2>
+        <table>
+          <thead><tr><th>ഘടകം</th><th>മുമ്പ്</th><th>ശേഷം</th><th>വ്യത്യാസം / %</th><th>മാറ്റം</th></tr></thead>
+          <tbody>{rows_html}</tbody>
+        </table>
+        """
+    else:
+        rows_html = ""
+        for p in snapshot.get("parameters", []):
+            pname = _ML_PARAM_MAP.get(p.get("parameter", ""), p.get("parameter", ""))
+            st_ml = _ML_STATUS_MAP.get(p.get("status", ""), p.get("status", ""))
+            perm_raw = str(p.get("permissible_limit", "-"))
+            perm_ml = "ഇളവില്ല" if perm_raw == "No relaxation" else perm_raw
+            rows_html += (
+                f"<tr><td><b>{esc(str(pname))}</b></td>"
+                f"<td>{esc(str(p.get('measured_value')))} {esc(str(p.get('unit', '')))}</td>"
+                f"<td>{esc(str(p.get('acceptable_limit', '-')))}</td>"
+                f"<td>{esc(perm_ml)}</td>"
+                f"<td><b>{esc(str(st_ml))}</b></td></tr>"
+            )
+        trts = snapshot.get("actual_treatments") or []
+        if trts:
+            trt_html = "".join(
+                f"<div class='item'><b>{esc(str(tr.get('treatment_code', '')))}</b> — "
+                f"{esc(str(tr.get('treatment_method', '')))} ({esc(str(tr.get('treatment_quantity_liters', '-')))} L) "
+                f"| നില: <b>{esc(str(tr.get('status', '')))}</b></div>"
+                for tr in trts
+            )
+        else:
+            trt_html = "<p>ശുദ്ധീകരണ രേഖകൾ ലഭ്യമല്ല.</p>"
+
+        post_a = snapshot.get("post_treatment_assessment")
+        if post_a and post_a.get("comparative_assessment"):
+            pa_d = post_a["comparative_assessment"]
+            out_ml = _ML_OUTCOME_MAP.get(pa_d.get("overall_outcome", ""), pa_d.get("overall_outcome", ""))
+            bis_ml = _ML_STATUS_MAP.get(
+                pa_d.get("final_post_treatment_status", ""),
+                pa_d.get("final_post_treatment_status", ""),
+            )
+            post_html = f"<p><b>ആകെ ഫലം:</b> {esc(str(out_ml))} | <b>പുതുക്കിയ BIS നില:</b> {esc(str(bis_ml))}</p>"
+        else:
+            post_html = "<p>ശുദ്ധീകരണ ശേഷമുള്ള ജലപരിശോധനാ സ്ഥിരീകരണം ബാക്കിയാണ്.</p>"
+
+        rec_items_html = "".join(
+            f"<div class='item'><b>{esc(str(_ML_PARAM_MAP.get(it.get('parameter', ''), it.get('parameter', it.get('category', '')))))}:</b> "
+            f"{esc(str(it.get('recommended_approach') or it.get('title', '')))} — {esc(str(it.get('guidance', '')))}</div>"
+            for it in (snapshot.get("recommendation_items") or [])
+        ) or "<p>പതിവ് നിരീക്ഷണം തുടരുക.</p>"
+
+        body_sections = f"""
+        <h2>പരിശോധിച്ച ഘടകങ്ങൾ (BIS IS 10500:2012)</h2>
+        <table>
+          <thead><tr><th>ഘടകം</th><th>അളന്നത്</th><th>സ്വീകാര്യ പരിധി</th><th>അനുവദനീയ പരിധി</th><th>നില</th></tr></thead>
+          <tbody>{rows_html}</tbody>
+        </table>
+        <h2>A. നിർദ്ദേശിച്ച ജലശുദ്ധീകരണം</h2>
+        <div class="box">{rec_items_html}</div>
+        <h2>B. നടത്തിയ യഥാർത്ഥ ശുദ്ധീകരണ വിവരങ്ങൾ</h2>
+        <div class="box">{trt_html}</div>
+        <h2>C. ശുദ്ധീകരണ ശേഷമുള്ള വിലയിരുത്തൽ</h2>
+        <div class="box">{post_html}</div>
+        """
+
+    return f"""<!doctype html>
+<html lang="ml">
+<head>
+<meta charset="utf-8" />
+<style>
+  @page {{ size: A4; margin: 14mm; }}
+  body {{ font-family: "Nirmala UI", "Noto Sans Malayalam", "Kartika", sans-serif; color: #0f172a; font-size: 11px; line-height: 1.5; margin: 0; }}
+  .header {{ background: linear-gradient(135deg, #0284c7, #0d9488); color: #fff; padding: 14px 18px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; }}
+  .header h1 {{ margin: 2px 0 0; font-size: 15px; }}
+  .meta-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; margin-top: 10px; }}
+  .status-bar {{ margin-top: 10px; padding: 9px 12px; border-radius: 8px; background: #f0f9ff; border: 1px solid #bae6fd; }}
+  h2 {{ color: #0284c7; font-size: 12.5px; margin: 12px 0 6px; }}
+  table {{ width: 100%; border-collapse: collapse; margin-top: 4px; }}
+  th, td {{ border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; vertical-align: top; }}
+  th {{ background: #0284c7; color: #fff; font-size: 10.5px; }}
+  .box {{ border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; background: #fff; }}
+  .box.info {{ background: #f0f9ff; border-color: #bae6fd; margin-top: 8px; }}
+  .item {{ padding: 3px 0; border-bottom: 1px dashed #e2e8f0; }}
+  .item:last-child {{ border-bottom: none; }}
+  .verify-box {{ margin-top: 12px; background: #fffbeb; border: 1px solid #f59e0b; border-radius: 8px; padding: 10px; display: flex; gap: 12px; align-items: center; }}
+  .qr {{ width: 84px; height: 84px; background: #fff; padding: 3px; border: 1px solid #cbd5e1; border-radius: 6px; }}
+  .disclaimer {{ color: #7c2d12; font-size: 10px; margin-top: 4px; }}
+  .footer {{ margin-top: 10px; text-align: center; font-size: 9.5px; color: #64748b; }}
+</style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <div style="font-size:10px;opacity:0.9;">WaterCare AI • സ്മാർട്ട് ജലഗുണനിലവാര പരിശോധന</div>
+      <h1>{esc(title_ml)}</h1>
+    </div>
+    <div style="text-align:right;font-size:10.5px;">
+      <div><b>{esc(report_number)}</b></div>
+      <div>നിർമ്മിച്ചത്: {esc(str(snapshot.get('generated_at_display', '')))}</div>
+    </div>
+  </div>
+
+  <div class="meta-grid">
+    <div><b>പ്രോപ്പർട്ടി ഐഡി:</b> {esc(str(snapshot.get('property_id', '-')))}</div>
+    <div><b>വീടിന്റെ പേര്:</b> {esc(str(snapshot.get('house_name', '-')))}</div>
+    <div><b>ഉടമ:</b> {esc(str(snapshot.get('owner_name', '-')))}</div>
+    <div><b>ജലസ്രോതസ്സ്:</b> {esc(str(source_ml))}</div>
+    <div style="grid-column:span 2;"><b>വിലാസം:</b> {esc(str(snapshot.get('address', '-')))}</div>
+    <div><b>സാമ്പിൾ / ശുദ്ധീകരണ അളവ്:</b> {esc(str(snapshot.get('sample_quantity_liters', '-')))} L / {esc(str(snapshot.get('treatment_quantity_liters', '-')))} L</div>
+    <div><b>പരിശോധിച്ച തീയതി:</b> {esc(str(snapshot.get('tested_at_display', '-')))}</div>
+  </div>
+
+  <div class="status-bar">
+    <div><b>ആകെ പരിശോധനാഫലം (BIS IS 10500:2012):</b> {esc(overall_ml)}</div>
+    <div style="font-size:10px;margin-top:3px;"><b>AI / ML വിവരം:</b> {ml_text}</div>
+  </div>
+
+  {body_sections}
+
+  <div class="verify-box">
+    <img class="qr" src="data:image/png;base64,{qr_b64}" alt="QR Code" />
+    <div>
+      <div><b>പൊതു QR റിപ്പോർട്ട് സ്ഥിരീകരണം</b></div>
+      <div style="font-size:9.5px;color:#0284c7;word-break:break-all;">{esc(qr_payload_url)}</div>
+      <div class="disclaimer"><b>മുന്നറിയിപ്പ്:</b> {esc(limitation_ml)}</div>
+    </div>
+  </div>
+  <div class="footer">WaterCare AI — സ്ക്രീനിംഗ് റിപ്പോർട്ട് മാത്രം • ഔദ്യോഗിക ലബോറട്ടറി സർട്ടിഫിക്കറ്റല്ല • {esc(report_number)}</div>
+</body>
+</html>"""
+
+
+def generate_malayalam_pdf(
+    output_path: Path,
+    *,
+    report_number: str,
+    qr_payload_url: str,
+    snapshot: dict[str, Any],
+    report_type: str = "SINGLE_TEST",
+) -> Path:
+    """Render a Malayalam PDF report with genuine complex-script OpenType shaping via headless Chromium/Edge."""
+    import subprocess
+    import tempfile
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    browser_exe = _find_chromium_binary()
+    html_content = _build_malayalam_html(
+        report_number=report_number,
+        qr_payload_url=qr_payload_url,
+        snapshot=snapshot,
+        report_type=report_type,
+    )
+
+    if browser_exe:
+        with tempfile.NamedTemporaryFile(
+            mode="w", suffix=".html", encoding="utf-8", delete=False
+        ) as tmp:
+            tmp.write(html_content)
+            tmp_html_path = Path(tmp.name)
+
+        try:
+            cmd = [
+                browser_exe,
+                "--headless=new",
+                "--disable-gpu",
+                "--no-sandbox",
+                "--no-pdf-header-footer",
+                f"--print-to-pdf={str(output_path.resolve())}",
+                tmp_html_path.resolve().as_uri(),
+            ]
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=45)
+            if proc.returncode == 0 and output_path.exists() and output_path.stat().st_size > 0:
+                return output_path
+        finally:
+            try:
+                tmp_html_path.unlink(missing_ok=True)
+            except Exception:
+                pass
+
+    # Fallback to ReportLab English-compatible layout if headless browser unavailable
+    if report_type == "COMBINED_COMPARISON":
+        return generate_combined_comparison_pdf(
+            output_path,
+            report_number=report_number,
+            qr_payload_url=qr_payload_url,
+            snapshot=snapshot,
+        )
+    return generate_screening_pdf(
+        output_path,
+        report_number=report_number,
+        qr_payload_url=qr_payload_url,
+        snapshot=snapshot,
+    )

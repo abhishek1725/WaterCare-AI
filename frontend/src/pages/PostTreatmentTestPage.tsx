@@ -1,13 +1,20 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, ArrowLeft, CheckCircle2, Cpu, FlaskConical } from "lucide-react";
 import { apiRequest } from "../services/api";
 import type { IoTDevice, TreatmentComparison, TreatmentRecord, WaterTest } from "../types";
 import { LimitationBanner } from "../components/LimitationBanner";
 import { ScreeningBadge } from "../components/StatusBadge";
+import {
+  formatLocaleDateTime,
+  translateTreatmentMethod,
+  translateTreatmentStatus,
+} from "../i18n/helpers";
 
 export const PostTreatmentTestPage: React.FC = () => {
+  const { t, i18n } = useTranslation(["treatment", "common"]);
   const { treatmentId } = useParams<{ treatmentId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -70,11 +77,15 @@ export const PostTreatmentTestPage: React.FC = () => {
       void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       navigate(`/comparisons/${comp.id}`);
     },
-    onError: (err: any) => setError(err?.message || "Failed to record post-treatment water test."),
+    onError: (err: any) => setError(err?.message || t("treatment:postTest.errors.saveFailed")),
   });
 
   if (isLoading || !treatment) {
-    return <div className="p-8 text-center text-slate-500">Loading treatment context...</div>;
+    return (
+      <div className="wc-card p-8 text-center text-slate-500 dark:text-slate-400">
+        {t("treatment:postTest.loading")}
+      </div>
+    );
   }
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -84,7 +95,7 @@ export const PostTreatmentTestPage: React.FC = () => {
 
     if (readingMode === "IOT") {
       if (!iotDeviceId) {
-        setError("Please register or select an IoT device for this property first.");
+        setError(t("treatment:postTest.errors.noDevice"));
         return;
       }
       submitMutation.mutate({
@@ -116,19 +127,19 @@ export const PostTreatmentTestPage: React.FC = () => {
       !Number.isFinite(numSample) ||
       !Number.isFinite(numTrt)
     ) {
-      setError("All numeric inputs must be valid numbers.");
+      setError(t("treatment:postTest.errors.invalidNumbers"));
       return;
     }
     if (numSample <= 0 || numTrt <= 0) {
-      setError("Sample and treatment quantities must be greater than zero.");
+      setError(t("treatment:postTest.errors.positiveQty"));
       return;
     }
     if (numPh < 0 || numPh > 14) {
-      setError("pH must be between 0.0 and 14.0.");
+      setError(t("treatment:postTest.errors.phRange"));
       return;
     }
     if (numTurb < 0 || numTds < 0) {
-      setError("Turbidity and TDS cannot be negative.");
+      setError(t("treatment:postTest.errors.negativeTurbTds"));
       return;
     }
 
@@ -148,34 +159,35 @@ export const PostTreatmentTestPage: React.FC = () => {
     <div className="max-w-4xl mx-auto space-y-6">
       <Link
         to={`/tests/${treatment.original_test_id}`}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition-colors"
       >
         <ArrowLeft className="w-4 h-4" />
-        Back to Original Test
+        {t("treatment:postTest.backToOriginal")}
       </Link>
 
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Perform Post-Treatment Water Test</h1>
-        <p className="text-sm text-slate-500 mt-0.5">
-          Linked automatically to original test and treatment record to produce a combined
-          Before-and-After Analysis
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+          {t("treatment:postTest.title")}
+        </h1>
+        <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+          {t("treatment:postTest.subtitle")}
         </p>
       </div>
 
       {/* Linked Original Test & Treatment Card */}
-      <div className="rounded-2xl bg-white border border-slate-200 p-5 grid sm:grid-cols-2 gap-4">
-        <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-4 space-y-1.5">
-          <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Original Test Reference
+      <div className="wc-card p-5 grid sm:grid-cols-2 gap-4">
+        <div className="wc-card-muted p-4 space-y-1.5">
+          <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            {t("treatment:postTest.origRefTitle")}
           </div>
-          <div className="text-sm font-bold text-slate-900">
+          <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
             {treatment.house_name} ({treatment.property_id})
           </div>
-          <div className="text-xs text-slate-600">
-            Test: <strong>{treatment.original_test_code}</strong>
+          <div className="text-xs text-slate-600 dark:text-slate-300">
+            {t("treatment:postTest.testPrefix")} <strong>{treatment.original_test_code}</strong>
           </div>
           {origTest && (
-            <div className="pt-1 flex flex-wrap items-center gap-2 text-xs">
+            <div className="pt-1 flex flex-wrap items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
               <span>
                 pH {origTest.ph} • {origTest.turbidity_ntu} NTU • {origTest.tds_ppm} ppm
               </span>
@@ -184,30 +196,31 @@ export const PostTreatmentTestPage: React.FC = () => {
           )}
         </div>
 
-        <div className="rounded-xl bg-water-50/70 border border-water-200 p-4 space-y-1.5">
-          <div className="text-xs font-bold uppercase tracking-wider text-water-700">
-            Completed Treatment Record
+        <div className="rounded-xl bg-water-50/70 dark:bg-water-950/40 border border-water-200 dark:border-water-800/70 p-4 space-y-1.5">
+          <div className="text-xs font-bold uppercase tracking-wider text-water-700 dark:text-water-400">
+            {t("treatment:postTest.completedTrtTitle")}
           </div>
-          <div className="text-sm font-bold text-slate-900">
-            {treatment.treatment_code} — {treatment.treatment_method}
+          <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
+            {treatment.treatment_code} — {translateTreatmentMethod(treatment.treatment_method, t)}
           </div>
-          <div className="text-xs text-slate-600">
-            Volume Treated: <strong>{treatment.treatment_quantity_liters} L</strong> • Status:{" "}
-            <strong>{treatment.status}</strong>
+          <div className="text-xs text-slate-600 dark:text-slate-300">
+            {t("treatment:postTest.volumeTreatedPrefix")}{" "}
+            <strong>
+              {treatment.treatment_quantity_liters} {t("common:units.L")}
+            </strong>{" "}
+            • {t("treatment:postTest.statusPrefix")}{" "}
+            <strong>{translateTreatmentStatus(treatment.status, t)}</strong>
           </div>
-          <div className="text-xs text-slate-500">
-            Date: {new Date(treatment.treatment_date).toLocaleString()}
+          <div className="text-xs text-slate-500 dark:text-slate-400">
+            {t("treatment:postTest.datePrefix")} {formatLocaleDateTime(treatment.treatment_date, i18n.language)}
           </div>
         </div>
       </div>
 
       {/* Post-Treatment Entry Form */}
-      <form
-        onSubmit={handleSubmit}
-        className="rounded-2xl bg-white border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6"
-      >
+      <form onSubmit={handleSubmit} className="wc-card p-6 sm:p-8 shadow-elevated space-y-6">
         {error && (
-          <div className="rounded-xl bg-rose-50 border border-rose-200 p-3.5 flex items-start gap-2.5 text-sm text-rose-700">
+          <div className="rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/70 p-3.5 flex items-start gap-2.5 text-sm text-rose-700 dark:text-rose-300">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
@@ -215,39 +228,39 @@ export const PostTreatmentTestPage: React.FC = () => {
 
         {/* Reading Source Toggle */}
         <div>
-          <label className="block text-sm font-semibold text-slate-700 mb-2">
-            Post-Treatment Reading Source
-          </label>
+          <label className="wc-label mb-2">{t("treatment:postTest.sourceLabel")}</label>
           <div className="grid sm:grid-cols-2 gap-3">
             <button
               type="button"
               onClick={() => setReadingMode("MANUAL")}
-              className={`p-3.5 rounded-xl border text-left flex items-center gap-3 ${
+              className={`p-3.5 rounded-xl border text-left flex items-center gap-3 transition-colors ${
                 readingMode === "MANUAL"
-                  ? "border-water-500 bg-water-50 text-water-900"
-                  : "border-slate-200 hover:bg-slate-50"
+                  ? "border-water-500 bg-water-50 dark:bg-water-950/60 text-water-900 dark:text-water-100"
+                  : "border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60"
               }`}
             >
-              <FlaskConical className="w-5 h-5 text-water-600" />
+              <FlaskConical className="w-5 h-5 text-water-600 dark:text-water-400 shrink-0" />
               <div>
-                <div className="text-sm font-bold">Manual Reading Entry</div>
-                <div className="text-xs text-slate-500">Enter post-treatment readings directly</div>
+                <div className="text-sm font-bold">{t("treatment:postTest.manualTitle")}</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  {t("treatment:postTest.manualDesc")}
+                </div>
               </div>
             </button>
             <button
               type="button"
               onClick={() => setReadingMode("IOT")}
-              className={`p-3.5 rounded-xl border text-left flex items-center gap-3 ${
+              className={`p-3.5 rounded-xl border text-left flex items-center gap-3 transition-colors ${
                 readingMode === "IOT"
-                  ? "border-purple-500 bg-purple-50 text-purple-900"
-                  : "border-slate-200 hover:bg-slate-50"
+                  ? "border-purple-500 bg-purple-50 dark:bg-purple-950/50 text-purple-900 dark:text-purple-100"
+                  : "border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60"
               }`}
             >
-              <Cpu className="w-5 h-5 text-purple-600" />
+              <Cpu className="w-5 h-5 text-purple-600 dark:text-purple-400 shrink-0" />
               <div>
-                <div className="text-sm font-bold">IoT Sensor Collection</div>
-                <div className="text-xs text-slate-500">
-                  Collect from ESP32 or pre-hardware simulator
+                <div className="text-sm font-bold">{t("treatment:postTest.iotTitle")}</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  {t("treatment:postTest.iotDesc")}
                 </div>
               </div>
             </button>
@@ -255,19 +268,19 @@ export const PostTreatmentTestPage: React.FC = () => {
         </div>
 
         {readingMode === "IOT" && (
-          <div className="rounded-xl bg-purple-50/70 border border-purple-200 p-4 space-y-3">
+          <div className="rounded-xl bg-purple-50/70 dark:bg-purple-950/35 border border-purple-200 dark:border-purple-800/70 p-4 space-y-3">
             <div className="grid sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Property IoT Device
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {t("treatment:postTest.iotDeviceLabel")}
                 </label>
                 <select
                   value={iotDeviceId}
                   onChange={(e) => setIotDeviceId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
+                  className="wc-select py-2"
                 >
                   {devices.length === 0 ? (
-                    <option value="">No IoT device registered for this house</option>
+                    <option value="">{t("treatment:postTest.noDevicesOption")}</option>
                   ) : (
                     devices.map((d) => (
                       <option key={d.id} value={d.id}>
@@ -278,29 +291,29 @@ export const PostTreatmentTestPage: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Simulation Scenario (pre-hardware)
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {t("treatment:postTest.simScenarioLabel")}
                 </label>
                 <select
                   value={iotScenario}
                   onChange={(e) => setIotScenario(e.target.value as any)}
                   disabled={!simulateIot}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
+                  className="wc-select py-2"
                 >
-                  <option value="normal">Improved / Acceptable Range</option>
-                  <option value="attention">Requires Attention</option>
-                  <option value="outside">Outside Reference Limits</option>
-                  <option value="random">Random Realistic Reading</option>
+                  <option value="normal">{t("treatment:postTest.simNormal")}</option>
+                  <option value="attention">{t("treatment:postTest.simAttention")}</option>
+                  <option value="outside">{t("treatment:postTest.simOutside")}</option>
+                  <option value="random">{t("treatment:postTest.simRandom")}</option>
                 </select>
               </div>
             </div>
-            <label className="flex items-center gap-2 text-xs font-medium text-purple-900">
+            <label className="flex items-center gap-2 text-xs font-medium text-purple-900 dark:text-purple-200">
               <input
                 type="checkbox"
                 checked={simulateIot}
                 onChange={(e) => setSimulateIot(e.target.checked)}
               />
-              Use pre-hardware simulator telemetry (clearly marked SIMULATED)
+              {t("treatment:postTest.useSimCheckbox")}
             </label>
           </div>
         )}
@@ -308,9 +321,7 @@ export const PostTreatmentTestPage: React.FC = () => {
         {(readingMode === "MANUAL" || !simulateIot) && (
           <div className="grid sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                Post-Treatment pH (0–14) *
-              </label>
+              <label className="wc-label">{t("treatment:postTest.postPh")}</label>
               <input
                 type="number"
                 step="0.01"
@@ -319,13 +330,11 @@ export const PostTreatmentTestPage: React.FC = () => {
                 required
                 value={ph}
                 onChange={(e) => setPh(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                className="wc-input"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                Post-Treatment Turbidity (NTU) *
-              </label>
+              <label className="wc-label">{t("treatment:postTest.postTurb")}</label>
               <input
                 type="number"
                 step="0.01"
@@ -333,13 +342,11 @@ export const PostTreatmentTestPage: React.FC = () => {
                 required
                 value={turbidity}
                 onChange={(e) => setTurbidity(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                className="wc-input"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                Post-Treatment TDS (ppm) *
-              </label>
+              <label className="wc-label">{t("treatment:postTest.postTds")}</label>
               <input
                 type="number"
                 step="0.1"
@@ -347,7 +354,7 @@ export const PostTreatmentTestPage: React.FC = () => {
                 required
                 value={tds}
                 onChange={(e) => setTds(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                className="wc-input"
               />
             </div>
           </div>
@@ -355,7 +362,9 @@ export const PostTreatmentTestPage: React.FC = () => {
 
         <div className="grid sm:grid-cols-4 gap-4">
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Sample Qty (L)</label>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              {t("treatment:postTest.sampleQty")}
+            </label>
             <input
               type="number"
               step="any"
@@ -363,11 +372,13 @@ export const PostTreatmentTestPage: React.FC = () => {
               required
               value={sampleQty}
               onChange={(e) => setSampleQty(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+              className="wc-input py-2"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Treated Qty (L)</label>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              {t("treatment:postTest.treatedQty")}
+            </label>
             <input
               type="number"
               step="any"
@@ -375,54 +386,50 @@ export const PostTreatmentTestPage: React.FC = () => {
               required
               value={treatmentQty}
               onChange={(e) => setTreatmentQty(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+              className="wc-input py-2"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Test Date</label>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              {t("treatment:postTest.testDate")}
+            </label>
             <input
               type="date"
               required
               value={testDate}
               onChange={(e) => setTestDate(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+              className="wc-input py-2"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">Test Time</label>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              {t("treatment:postTest.testTime")}
+            </label>
             <input
               type="time"
               required
               value={testTime}
               onChange={(e) => setTestTime(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+              className="wc-input py-2"
             />
           </div>
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">
-            Post-Treatment Observations (optional)
-          </label>
+          <label className="wc-label">{t("treatment:postTest.notesLabel")}</label>
           <textarea
             rows={2}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Visual clarity, odor, filter run notes..."
-            className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"
+            placeholder={t("treatment:postTest.notesPlaceholder")}
+            className="wc-input py-2"
           />
         </div>
 
         <div className="flex justify-end">
-          <button
-            type="submit"
-            disabled={submitMutation.isPending}
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold text-white water-gradient shadow-sm hover:opacity-95 disabled:opacity-60"
-          >
+          <button type="submit" disabled={submitMutation.isPending} className="wc-btn-primary px-6 py-3">
             <CheckCircle2 className="w-4 h-4" />
-            {submitMutation.isPending
-              ? "Running Combined Comparison..."
-              : "Save Post-Treatment Test & Compare"}
+            {submitMutation.isPending ? t("treatment:postTest.submitting") : t("treatment:postTest.submit")}
           </button>
         </div>
       </form>

@@ -25,3 +25,10 @@ Sensors (pH, Turbidity, TDS) -> ESP32 (Wi-Fi) -> POST /api/iot/readings -> Rule 
 
 ## Future ESP32 Arduino Sketch
 See `iot/esp32/watercare_esp32_placeholder.ino` for the ready-to-flash Arduino IDE template.
+
+## Device Lifecycle Statuses & Active Toggle
+- `PROVISIONED` (**Registered**): Device registered and issued `X-Device-API-Key`, awaiting first telemetry packet.
+- `ONLINE` (**Connected / Sending Data**): Actively ingesting telemetry within `disconnect_threshold_minutes`.
+- `DISCONNECTED`: Previously online but silent past `disconnect_threshold_minutes`; connectivity warning issued separately from water-quality alerts.
+- `ERROR`: Last telemetry packet rejected due to out-of-bounds/invalid readings (`consecutive_error_count` incremented).
+- `INACTIVE`: Deactivated by an authorized owner/administrator via `PATCH /api/iot/devices/{device_id}` (`{"is_active": false}`); incoming readings return `403 Forbidden` until reactivated.

@@ -1,6 +1,7 @@
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, "") || "";
 
 const TOKEN_STORAGE_KEY = "watercare_access_token";
+const ACTIVE_ORG_STORAGE_KEY = "watercare_active_org_id";
 
 export function getStoredToken(): string | null {
   return localStorage.getItem(TOKEN_STORAGE_KEY);
@@ -11,6 +12,18 @@ export function setStoredToken(token: string | null): void {
     localStorage.setItem(TOKEN_STORAGE_KEY, token);
   } else {
     localStorage.removeItem(TOKEN_STORAGE_KEY);
+  }
+}
+
+export function getStoredActiveOrgId(): string | null {
+  return localStorage.getItem(ACTIVE_ORG_STORAGE_KEY);
+}
+
+export function setStoredActiveOrgId(orgId: string | null): void {
+  if (orgId) {
+    localStorage.setItem(ACTIVE_ORG_STORAGE_KEY, orgId);
+  } else {
+    localStorage.removeItem(ACTIVE_ORG_STORAGE_KEY);
   }
 }
 
@@ -35,6 +48,10 @@ export async function apiRequest<T>(
     const token = getStoredToken();
     if (token) {
       headers.set("Authorization", `Bearer ${token}`);
+    }
+    const activeOrgId = getStoredActiveOrgId();
+    if (activeOrgId && !headers.has("X-Organization-Id")) {
+      headers.set("X-Organization-Id", activeOrgId);
     }
   }
 

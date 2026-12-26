@@ -1,0 +1,124 @@
+{
+  "nav": {
+    "organizations": "Organizations",
+    "howItWorks": "How It Works",
+    "parameters": "Parameters",
+    "iotAi": "IoT & AI Architecture",
+    "features": "Features",
+    "contact": "Contact",
+    "openDashboard": "Open Dashboard",
+    "dashboardShort": "Dashboard",
+    "signIn": "Sign In",
+    "getStarted": "Get Started",
+    "toggleMenu": "Toggle navigation menu"
+  },
+  "hero": {
+    "tagline": "Pure Water. Better Tomorrow.",
+    "headlineStart": "Smarter Water.",
+    "headlineEnd": "Healthier Communities.",
+    "summary": "WaterCare AI helps households, educational institutions, healthcare facilities, industries and local authorities monitor and manage water quality with the power of intelligent technology.",
+    "highlights": {
+      "analysis": "Intelligent Water Quality Analysis",
+      "recommendations": "AI-Based Treatment Recommendations",
+      "monitoring": "Verified Water Quality Monitoring",
+      "iot": "IoT-Enabled Water Monitoring",
+      "reports": "Source-Aware Water Quality Reports"
+    },
+    "visualCaption": "Source-aware screening across households & organizations",
+    "badge": "BIS IS 10500:2012 Screening | IoT Ready | AI Assisted",
+    "titleStart": "Smarter Water.",
+    "titleHighlight": "Healthier Communities.",
+    "description": "WaterCare AI helps households, educational institutions, healthcare facilities, industries and local authorities monitor and manage water quality with the power of intelligent technology.",
+    "ctaWorkspace": "Go to Workspace",
+    "ctaRegister": "Register Account",
+    "ctaSignIn": "Sign In to Portal"
+  },
+  "portal": {
+    "systemName": "WaterCare AI",
+    "systemSubtitle": "Source-Aware Water Quality Monitoring and Treatment Management System"
+  },
+  "orgSelect": {
+    "title": "Choose Your Organization",
+    "subtitle": "Select your organization type to continue to WaterCare AI.",
+    "cardAriaLabel": "Continue to sign in for {{name}}",
+    "refreshLabel": "Refresh organization types",
+    "errorTitle": "Unable to load organization types",
+    "errorSubtitle": "Please check your connection and try again.",
+    "retry": "Retry",
+    "emptyTitle": "No public organization types available",
+    "emptySubtitle": "Ask your Platform Super Admin to activate public organization types.",
+    "directSignIn": "Already have an account? Sign In",
+    "superAdminSignIn": "Platform Super Admin Sign In"
+  },
+  "workflow": {
+    "eyebrow": "Workflow",
+    "title": "How WaterCare AI Works",
+    "subtitle": "Designed as an end-to-end multi-organization water monitoring, treatment verification, and screening workflow.",
+    "steps": [
+      {
+        "step": "01",
+        "title": "Select & Onboard Organization",
+        "desc": "Choose your organization category (household, school, college, panchayat, hospital, industry, or custom) and set up sites and sources."
+      },
+      {
+        "step": "02",
+        "title": "Capture Readings",
+        "desc": "Submit manual water test inputs (pH, turbidity, TDS, sample & treatment quantities) or stream telemetry from ESP32 sensor nodes."
+      },
+      {
+        "step": "03",
+        "title": "BIS Rule Screening",
+        "desc": "Screen parameters independently against BIS IS 10500:2012 limits alongside ML class output and smart treatment verification."
+      },
+      {
+        "step": "04",
+        "title": "PDF & QR Verification",
+        "desc": "Generate before-and-after screening PDFs in English or Malayalam with QR codes linking to privacy-preserving verification."
+      }
+    ]
+  },
+  "parameters": {
+    "eyebrow": "BIS IS 10500:2012 Reference",
+    "title": "Screened Water-Quality Parameters",
+    "subtitle": "Evaluated individually using BIS IS 10500:2012 acceptable and permissible limits.",
+    "acceptableLimit": "Acceptable Limit",
+    "permissibleLimit": "Permissible Limit",
+    "noRelaxation": "No relaxation",
+    "cards": {
+      "ph": {
+        "tag": "Acidity / Alkalinity",
+        "title": "pH Level",
+        "acceptable": "6.5 – 8.5",
+        "desc": "Tracks corrosive acidity or alkaline scaling tendencies that also affect chlorine disinfection efficiency."
+      },
+      "turbidity": {
+        "tag": "Optical Clarity",
+        "title": "Turbidity (NTU)",
+        "acceptable": "1 NTU",
+        "permissible": "5 NTU",
+        "desc": "Indicates suspended clay, silt, or organic particulates that reduce clarity and shield microbes during disinfection."
+      },
+      "tds": {
+        "tag": "Dissolved Minerals",
+        "title": "Total Dissolved Solids (TDS)",
+        "acceptable": "500 mg/L",
+        "permissible": "2,000 mg/L",
+        "desc": "Measures dissolved salts in ppm/mg/L. Elevated TDS above 500 ppm affects taste and scaling without automatically proving a direct health hazard."
+      }
+    }
+  },
+  "footer": {
+    "promiseLine": "WaterCare AI – Building a Water Smart Tomorrow.",
+    "regionalVision": "A Sustainable Kerala, A Healthier World.",
+    "pillarSecure": "Secure",
+    "pillarReliable": "Reliable",
+    "pillarScalable": "Scalable",
+    "description": "Smart water-quality screening, treatment verification, analytics, and multi-organization monitoring platform.",
+    "quickLinks": "Quick Links",
+    "portalLogin": "Portal Login",
+    "createAccount": "Create Account",
+    "passwordRecovery": "Password Recovery",
+    "projectContact": "Project Contact",
+    "disclaimer": "Disclaimer: Assessment is based on pH, turbidity and TDS only. Microbiological and other chemical contaminants have not been tested, and screening does not replace accredited laboratory certification."
+  }
+}

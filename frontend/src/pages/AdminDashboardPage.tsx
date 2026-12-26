@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bar,
@@ -27,10 +28,18 @@ import {
 import { apiRequest } from "../services/api";
 import type { DashboardSummary, House, UserProfile } from "../types";
 import { MLStatusBadge, ScreeningBadge } from "../components/StatusBadge";
+import { PageSkeleton } from "../components/LoadingSkeleton";
+import { useChartTheme } from "../utils/chartTheme";
+import {
+  formatLocaleDateTime,
+  translateRole,
+  translateScreeningStatus,
+} from "../i18n/helpers";
 
 const PIE_COLORS = ["#059669", "#d97706", "#dc2626"];
 
 export const AdminDashboardPage: React.FC = () => {
+  const { t, i18n } = useTranslation(["dashboard", "common"]);
   const queryClient = useQueryClient();
   const [houseFilter, setHouseFilter] = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -77,19 +86,31 @@ export const AdminDashboardPage: React.FC = () => {
     },
   });
 
+  const chartTheme = useChartTheme();
+
   if (isLoading || !summary) {
-    return <div className="p-8 text-center text-slate-500">Loading administrator dashboard...</div>;
+    return <PageSkeleton cards={5} />;
   }
 
   const adminStats = summary.admin_stats;
+  const userDistData = (adminStats?.user_distribution || []).map((item) => ({
+    ...item,
+    roleLabel: translateRole(item.role, t),
+  }));
+  const assessmentDistData = (adminStats?.assessment_distribution || []).map((item) => ({
+    ...item,
+    categoryLabel: translateScreeningStatus(item.category, t),
+  }));
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Administrator Control Center</h1>
-          <p className="text-sm text-slate-500 mt-0.5">
-            Platform-wide properties, user access governance, water tests, and audit trails
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+            {t("dashboard:admin.title")}
+          </h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+            {t("dashboard:admin.subtitle")}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -100,31 +121,33 @@ export const AdminDashboardPage: React.FC = () => {
           <button
             onClick={() => seedMutation.mutate()}
             disabled={seedMutation.isPending}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-water-50 text-water-700 border border-water-200 hover:bg-water-100"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-water-50 dark:bg-water-950/60 text-water-700 dark:text-water-300 border border-water-200 dark:border-water-800/70 hover:bg-water-100 dark:hover:bg-water-900/50 transition-colors"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            {seedMutation.isPending ? "Seeding..." : "Load Sample Demo Data"}
+            {seedMutation.isPending ? t("dashboard:admin.seeding") : t("dashboard:admin.loadDemo")}
           </button>
         </div>
       </div>
 
       {seedMessage && (
-        <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3.5 text-sm text-emerald-800 flex items-center gap-2">
+        <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/70 p-3.5 text-sm text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{seedMessage}</span>
         </div>
       )}
 
       {/* Filters */}
-      <div className="rounded-2xl bg-white border border-slate-200 p-4 flex flex-wrap items-end gap-4">
+      <div className="wc-card p-4 flex flex-wrap items-end gap-4">
         <div className="flex-1 min-w-[200px]">
-          <label className="block text-xs font-medium text-slate-500 mb-1">Filter by House</label>
+          <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+            {t("dashboard:filters.house")}
+          </label>
           <select
             value={houseFilter}
             onChange={(e) => setHouseFilter(e.target.value)}
-            className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
+            className="wc-select py-2"
           >
-            <option value="">All Registered Houses</option>
+            <option value="">{t("dashboard:filters.allRegisteredHouses")}</option>
             {houses.map((h) => (
               <option key={h.id} value={h.id}>
                 {h.house_name} ({h.property_id})
@@ -133,21 +156,25 @@ export const AdminDashboardPage: React.FC = () => {
           </select>
         </div>
         <div>
-          <label className="block text-xs font-medium text-slate-500 mb-1">From Date</label>
+          <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+            {t("dashboard:filters.fromDate")}
+          </label>
           <input
             type="date"
             value={dateFrom}
             onChange={(e) => setDateFrom(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-slate-300 text-sm"
+            className="wc-input py-2 w-auto"
           />
         </div>
         <div>
-          <label className="block text-xs font-medium text-slate-500 mb-1">To Date</label>
+          <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+            {t("dashboard:filters.toDate")}
+          </label>
           <input
             type="date"
             value={dateTo}
             onChange={(e) => setDateTo(e.target.value)}
-            className="px-3 py-2 rounded-xl border border-slate-300 text-sm"
+            className="wc-input py-2 w-auto"
           />
         </div>
       </div>
@@ -155,22 +182,51 @@ export const AdminDashboardPage: React.FC = () => {
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         {[
-          { label: "Total Users", value: adminStats?.total_users ?? 0, icon: Users, color: "text-water-600 bg-water-50" },
-          { label: "Total Houses", value: summary.total_houses, icon: Building2, color: "text-tealcare-600 bg-tealcare-50" },
-          { label: "Water Tests", value: summary.total_tests, icon: FlaskConical, color: "text-cyan-600 bg-cyan-50" },
-          { label: "PDF Reports", value: summary.total_reports, icon: FileText, color: "text-indigo-600 bg-indigo-50" },
-          { label: "IoT Devices", value: summary.total_iot_devices, icon: Cpu, color: "text-purple-600 bg-purple-50" },
+          {
+            label: t("dashboard:admin.kpi.totalUsers"),
+            value: adminStats?.total_users ?? 0,
+            icon: Users,
+            color: "text-water-600 dark:text-water-400 bg-water-50 dark:bg-water-950/60",
+          },
+          {
+            label: t("dashboard:admin.kpi.totalHouses"),
+            value: summary.total_houses,
+            icon: Building2,
+            color: "text-tealcare-600 dark:text-tealcare-400 bg-tealcare-50 dark:bg-tealcare-900/40",
+          },
+          {
+            label: t("dashboard:admin.kpi.waterTests"),
+            value: summary.total_tests,
+            icon: FlaskConical,
+            color: "text-cyan-600 dark:text-cyan-400 bg-cyan-50 dark:bg-cyan-950/60",
+          },
+          {
+            label: t("dashboard:admin.kpi.pdfReports"),
+            value: summary.total_reports,
+            icon: FileText,
+            color: "text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60",
+          },
+          {
+            label: t("dashboard:admin.kpi.iotDevices"),
+            value: summary.total_iot_devices,
+            icon: Cpu,
+            color: "text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/60",
+          },
         ].map((card) => {
           const Icon = card.icon;
           return (
-            <div key={card.label} className="rounded-2xl bg-white border border-slate-200 p-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-slate-500">{card.label}</span>
-                <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${card.color}`}>
+            <div key={card.label} className="wc-card p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  {card.label}
+                </span>
+                <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${card.color}`}>
                   <Icon className="w-4 h-4" />
                 </div>
               </div>
-              <div className="text-2xl font-bold text-slate-900 mt-2">{card.value}</div>
+              <div className="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-2">
+                {card.value}
+              </div>
             </div>
           );
         })}
@@ -178,40 +234,44 @@ export const AdminDashboardPage: React.FC = () => {
 
       {/* Charts */}
       <div className="grid lg:grid-cols-2 gap-6">
-        <div className="rounded-2xl bg-white border border-slate-200 p-5">
-          <h2 className="text-base font-bold text-slate-900 mb-4">User Role Distribution</h2>
+        <div className="wc-card p-5">
+          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 mb-4">
+            {t("dashboard:admin.charts.userDist")}
+          </h2>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={adminStats?.user_distribution || []}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="role" fontSize={12} />
-                <YAxis allowDecimals={false} fontSize={12} />
-                <Tooltip />
+              <BarChart data={userDistData}>
+                <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.gridStroke} />
+                <XAxis dataKey="roleLabel" tick={chartTheme.axisTick} fontSize={12} />
+                <YAxis allowDecimals={false} tick={chartTheme.axisTick} fontSize={12} />
+                <Tooltip contentStyle={chartTheme.tooltipStyle} />
                 <Bar dataKey="count" fill="#0284c7" radius={[8, 8, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="rounded-2xl bg-white border border-slate-200 p-5">
-          <h2 className="text-base font-bold text-slate-900 mb-4">Screening Assessment Distribution</h2>
+        <div className="wc-card p-5">
+          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 mb-4">
+            {t("dashboard:admin.charts.assessmentDist")}
+          </h2>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
-                  data={adminStats?.assessment_distribution || []}
+                  data={assessmentDistData}
                   dataKey="count"
-                  nameKey="category"
+                  nameKey="categoryLabel"
                   cx="50%"
                   cy="50%"
                   outerRadius={88}
                   label
                 >
-                  {(adminStats?.assessment_distribution || []).map((_, index) => (
+                  {assessmentDistData.map((_, index) => (
                     <Cell key={index} fill={PIE_COLORS[index % PIE_COLORS.length]} />
                   ))}
                 </Pie>
-                <Tooltip />
+                <Tooltip contentStyle={chartTheme.tooltipStyle} />
               </PieChart>
             </ResponsiveContainer>
           </div>
@@ -219,50 +279,58 @@ export const AdminDashboardPage: React.FC = () => {
       </div>
 
       {/* User Access Management */}
-      <div className="rounded-2xl bg-white border border-slate-200 overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+      <div className="wc-table-wrap">
+        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Shield className="w-4 h-4 text-water-600" />
-            <h2 className="text-base font-bold text-slate-900">User Access & Role Management</h2>
+            <Shield className="w-4 h-4 text-water-600 dark:text-water-400" />
+            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+              {t("dashboard:admin.users.title")}
+            </h2>
           </div>
-          <span className="text-xs text-slate-500">{users.length} accounts</span>
+          <span className="text-xs text-slate-500 dark:text-slate-400">
+            {t("dashboard:admin.users.accountsCount", { count: users.length })}
+          </span>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+          <table className="wc-table">
+            <thead className="wc-table-head">
               <tr>
-                <th className="px-5 py-3 text-left">User</th>
-                <th className="px-5 py-3 text-left">Email</th>
-                <th className="px-5 py-3 text-left">Role</th>
-                <th className="px-5 py-3 text-left">Status</th>
-                <th className="px-5 py-3 text-right">Actions</th>
+                <th className="px-5 py-3 text-left">{t("dashboard:admin.users.colUser")}</th>
+                <th className="px-5 py-3 text-left">{t("dashboard:admin.users.colEmail")}</th>
+                <th className="px-5 py-3 text-left">{t("dashboard:admin.users.colRole")}</th>
+                <th className="px-5 py-3 text-left">{t("dashboard:admin.users.colStatus")}</th>
+                <th className="px-5 py-3 text-right">{t("dashboard:admin.users.colActions")}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="wc-table-body">
               {users.map((u) => (
-                <tr key={u.id} className="hover:bg-slate-50/60">
-                  <td className="px-5 py-3 font-medium text-slate-900">{u.full_name}</td>
-                  <td className="px-5 py-3 text-slate-600">{u.email}</td>
+                <tr key={u.id} className="wc-table-row">
+                  <td className="px-5 py-3 font-medium text-slate-900 dark:text-slate-100">
+                    {u.full_name}
+                  </td>
+                  <td className="px-5 py-3 text-slate-600 dark:text-slate-400">{u.email}</td>
                   <td className="px-5 py-3">
                     <select
                       value={u.role}
                       onChange={(e) =>
                         updateUserMutation.mutate({ userId: u.id, payload: { role: e.target.value } })
                       }
-                      className="px-2.5 py-1 rounded-lg border border-slate-300 text-xs bg-white"
+                      className="wc-select py-1 w-auto text-xs"
                     >
-                      <option value="owner">Owner</option>
-                      <option value="tenant">Tenant</option>
-                      <option value="admin">Admin</option>
+                      <option value="owner">{t("common:roles.owner")}</option>
+                      <option value="tenant">{t("common:roles.tenant")}</option>
+                      <option value="admin">{t("common:roles.admin")}</option>
                     </select>
                   </td>
                   <td className="px-5 py-3">
                     <span
                       className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
-                        u.is_active ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"
+                        u.is_active
+                          ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300"
+                          : "bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300"
                       }`}
                     >
-                      {u.is_active ? "Active" : "Suspended"}
+                      {u.is_active ? t("dashboard:admin.users.active") : t("dashboard:admin.users.suspended")}
                     </span>
                   </td>
                   <td className="px-5 py-3 text-right">
@@ -273,9 +341,9 @@ export const AdminDashboardPage: React.FC = () => {
                           payload: { is_active: !u.is_active },
                         })
                       }
-                      className="text-xs font-semibold text-water-600 hover:text-water-800"
+                      className="text-xs font-semibold text-water-600 dark:text-water-400 hover:text-water-800 dark:hover:text-water-300"
                     >
-                      {u.is_active ? "Suspend" : "Activate"}
+                      {u.is_active ? t("dashboard:admin.users.suspend") : t("dashboard:admin.users.activate")}
                     </button>
                   </td>
                 </tr>
@@ -287,28 +355,35 @@ export const AdminDashboardPage: React.FC = () => {
 
       {/* Audit Logs & Recent Tests */}
       <div className="grid lg:grid-cols-2 gap-6">
-        <div className="rounded-2xl bg-white border border-slate-200 p-5">
+        <div className="wc-card p-5">
           <div className="flex items-center gap-2 mb-4">
-            <Activity className="w-4 h-4 text-water-600" />
-            <h2 className="text-base font-bold text-slate-900">Recent Audit Activity</h2>
+            <Activity className="w-4 h-4 text-water-600 dark:text-water-400" />
+            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+              {t("dashboard:admin.audit.title")}
+            </h2>
           </div>
           <div className="space-y-3 max-h-80 overflow-y-auto">
             {(adminStats?.recent_activity || []).length === 0 ? (
-              <p className="text-sm text-slate-500">No audit events recorded yet.</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                {t("dashboard:admin.audit.empty")}
+              </p>
             ) : (
               adminStats?.recent_activity.map((log) => (
                 <div
                   key={log.id}
-                  className="rounded-xl bg-slate-50 border border-slate-200/70 p-3 flex items-start justify-between gap-3"
+                  className="wc-card-muted p-3 flex items-start justify-between gap-3"
                 >
                   <div>
-                    <div className="text-xs font-bold text-slate-800">{log.action}</div>
-                    <div className="text-[11px] text-slate-500 mt-0.5">
-                      {log.entity_type} • Role: {log.actor_role || "system"}
+                    <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                      {log.action}
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      {log.entity_type} • {t("dashboard:admin.audit.rolePrefix")}{" "}
+                      {translateRole(log.actor_role || "system", t)}
                     </div>
                   </div>
-                  <div className="text-[11px] text-slate-400 whitespace-nowrap">
-                    {new Date(log.created_at).toLocaleString()}
+                  <div className="text-[11px] text-slate-400 dark:text-slate-500 whitespace-nowrap">
+                    {formatLocaleDateTime(log.created_at, i18n.language)}
                   </div>
                 </div>
               ))
@@ -316,31 +391,34 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="rounded-2xl bg-white border border-slate-200 p-5">
+        <div className="wc-card p-5">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-base font-bold text-slate-900">Recent Water Tests</h2>
-            <Link to="/history" className="text-xs font-semibold text-water-600 hover:underline">
-              View All
+            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+              {t("dashboard:admin.recentTests.title")}
+            </h2>
+            <Link
+              to="/history"
+              className="text-xs font-semibold text-water-600 dark:text-water-400 hover:underline"
+            >
+              {t("common:actions.viewAll")}
             </Link>
           </div>
           <div className="space-y-3">
             {summary.recent_tests.length === 0 ? (
-              <p className="text-sm text-slate-500">No water tests recorded yet.</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                {t("dashboard:admin.recentTests.empty")}
+              </p>
             ) : (
-              summary.recent_tests.map((t) => (
-                <Link
-                  key={t.id}
-                  to={`/tests/${t.id}`}
-                  className="block rounded-xl border border-slate-200 p-3 hover:border-water-300 transition-colors"
-                >
+              summary.recent_tests.map((tItem) => (
+                <Link key={tItem.id} to={`/tests/${tItem.id}`} className="wc-card-hover block p-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-semibold text-slate-900">
-                      {t.house_name || t.property_id}
+                    <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                      {tItem.house_name || tItem.property_id}
                     </span>
-                    <ScreeningBadge status={t.overall_screening_result} />
+                    <ScreeningBadge status={tItem.overall_screening_result} />
                   </div>
-                  <div className="text-xs text-slate-500 mt-1">
-                    pH {t.ph} • {t.turbidity_ntu} NTU • {t.tds_ppm} ppm • {t.data_source_type}
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    pH {tItem.ph} • {tItem.turbidity_ntu} NTU • {tItem.tds_ppm} ppm • {tItem.data_source_type}
                   </div>
                 </Link>
               ))

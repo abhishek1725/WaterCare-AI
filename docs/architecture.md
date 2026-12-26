@@ -31,6 +31,9 @@
 |  - BIS IS 10500:2012 Rule-Based Assessment Engine                 |
 |  - Modular ML Adapter (backend/app/ml/model_adapter.py)           |
 |  - Quantity-Aware Recommendation Engine                           |
+|  - Treatment Verification Engine (Rule-Based Material & Method)   |
+|  - Water Quality Trend Analytics & Change/Anomaly Detector        |
+|  - Smart Alert Evaluator (Deduplication & Cooldowns)              |
 |  - ReportLab PDF Generator + QR Verification (Rate-Limited)       |
 |  - IoT Ingestion Service (Device Auth, Dedup, Validation)         |
 |  - Notifications & Audit Logging                                  |
@@ -90,3 +93,4 @@ To keep the system immediately runnable on Windows without cloud credentials whi
 9. **Phase 9**: IoT ingestion API, device registration/auth, simulator, ESP32 placeholder firmware.
 10. **Phase 10**: Complete React + TypeScript + Tailwind + Recharts frontend (all 21 pages) & end-to-end tests.
 11. **Phase 11**: Documentation (`README.md`, API, ML, IoT guides) and full verification run.
+12. **Phase 12**: Two-level Platform Super Admin & Organization Admin architecture (`OrganizationType`, `Organization`, `OrganizationMember`, `OrganizationJoinRequest`, `OrganizationLocationAssignment`, `OrganizationSite`, `StorageFacility`, `WaterDistributionConnection`, `SamplingPoint`, `OrganizationEnrollment`, `SupportAccessGrant`), English/Malayalam bilingual UI (`i18next`), Light/Dark theme system, and operator recommendation decisions.

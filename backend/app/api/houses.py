@@ -9,7 +9,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_authorized_house, get_current_user, require_roles
+from app.core.deps import (
+    get_accessible_house_ids,
+    get_authorized_house,
+    get_current_user,
+    get_optional_org_id_header,
+    require_roles,
+    resolve_org_membership,
+)
 from app.database.session import get_db
 from app.models.entities import (
     House,
@@ -19,6 +26,7 @@ from app.models.entities import (
     WaterSource,
     WaterTest,
 )
+from app.models.org_entities import OrganizationMember, OrganizationSite
 from app.schemas.schemas import (
     HouseCreateRequest,
     HouseDetailOut,
@@ -31,6 +39,7 @@ from app.schemas.schemas import (
 )
 from app.services.audit_service import record_audit_log
 from app.services.notification_service import create_notification
+from app.services.platform_seed_service import ensure_default_household_org_for_owner
 
 router = APIRouter(prefix="/api/houses", tags=["Houses"])
 
@@ -48,12 +57,39 @@ def _generate_property_id(db: Session) -> str:
 @router.post("", response_model=HouseOut, status_code=status.HTTP_201_CREATED)
 def create_house(
     payload: HouseCreateRequest,
-    current_user: Profile = Depends(require_roles("owner", "admin")),
+    header_org_id: Optional[uuid.UUID] = Depends(get_optional_org_id_header),
+    current_user: Profile = Depends(require_roles("owner", "admin", "user", "member")),
     db: Session = Depends(get_db),
 ):
+    target_org_id = payload.organization_id or header_org_id or getattr(current_user, "_token_org_id", None)
+    resolved_site_id = payload.site_id
+    if target_org_id:
+        org, _, _, _ = resolve_org_membership(
+            target_org_id,
+            current_user,
+            db,
+            require_permission="manage_locations",
+        )
+    else:
+        org = ensure_default_household_org_for_owner(db, current_user)
+        target_org_id = org.id
+
+    if not resolved_site_id:
+        default_site = (
+            db.query(OrganizationSite)
+            .filter(OrganizationSite.organization_id == target_org_id)
+            .order_by(OrganizationSite.created_at.asc())
+            .first()
+        )
+        if default_site:
+            resolved_site_id = default_site.id
+
     house = House(
         property_id=_generate_property_id(db),
         owner_id=current_user.id,
+        organization_id=target_org_id,
+        site_id=resolved_site_id,
+        facility_type=payload.facility_type.strip() or "House",
         house_name=payload.house_name.strip(),
         owner_name=payload.owner_name.strip(),
         address=payload.address.strip(),
@@ -63,12 +99,15 @@ def create_house(
         water_source=payload.water_source,
         description=payload.description.strip(),
         registration_date=payload.registration_date or date.today(),
+        custom_fields_json=payload.custom_fields_json or {},
     )
     db.add(house)
     db.flush()
 
     default_source = WaterSource(
         house_id=house.id,
+        organization_id=target_org_id,
+        site_id=resolved_site_id,
         source_name=f"Primary {payload.water_source}",
         source_type=payload.water_source,
         description="Registered primary water source",
@@ -83,6 +122,7 @@ def create_house(
         action="HOUSE_CREATED",
         entity_type="house",
         entity_id=str(house.id),
+        organization_id=target_org_id,
         details={"property_id": house.property_id, "house_name": house.house_name},
     )
     db.commit()
@@ -95,19 +135,14 @@ def list_houses(
     search: Optional[str] = Query(default=None),
     water_source: Optional[str] = Query(default=None),
     district: Optional[str] = Query(default=None),
+    organization_id: Optional[uuid.UUID] = Query(default=None),
+    header_org_id: Optional[uuid.UUID] = Depends(get_optional_org_id_header),
     current_user: Profile = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    query = db.query(House)
-    if current_user.role == "owner":
-        query = query.filter(House.owner_id == current_user.id)
-    elif current_user.role == "tenant":
-        assigned_ids = (
-            db.query(HouseMember.house_id)
-            .filter(HouseMember.user_id == current_user.id)
-            .subquery()
-        )
-        query = query.filter(House.id.in_(assigned_ids))
+    effective_org_id = organization_id or header_org_id
+    allowed_ids = get_accessible_house_ids(db, current_user, organization_id=effective_org_id)
+    query = db.query(House).filter(House.id.in_(allowed_ids or [uuid.UUID(int=0)]))
 
     if search:
         term = f"%{search.strip()}%"
@@ -197,6 +232,8 @@ def update_house(
         "postal_code",
         "water_source",
         "description",
+        "site_id",
+        "facility_type",
     ):
         val = getattr(payload, field)
         if val is not None:
@@ -249,8 +286,11 @@ def add_water_source(
         db.query(WaterSource).filter(WaterSource.house_id == house.id).update({"is_primary": False})
     source = WaterSource(
         house_id=house.id,
+        organization_id=house.organization_id,
+        site_id=payload.site_id or house.site_id,
         source_name=payload.source_name.strip(),
         source_type=payload.source_type,
+        custom_source_type=payload.custom_source_type.strip() if payload.custom_source_type else None,
         description=payload.description.strip(),
         is_primary=payload.is_primary,
     )
@@ -316,6 +356,33 @@ def assign_tenant_to_house(
             assigned_by=current_user.id,
         )
         db.add(member)
+
+    if house.organization_id:
+        org_mem = (
+            db.query(OrganizationMember)
+            .filter(
+                OrganizationMember.organization_id == house.organization_id,
+                OrganizationMember.user_id == target_user.id,
+            )
+            .first()
+        )
+        if not org_mem:
+            db.add(
+                OrganizationMember(
+                    organization_id=house.organization_id,
+                    user_id=target_user.id,
+                    role_code="viewer",
+                    status="ACTIVE",
+                    permissions_override_json={
+                        "can_view_history": payload.can_view_history,
+                        "can_download_reports": payload.can_download_reports,
+                    },
+                    invited_by=current_user.id,
+                )
+            )
+        elif org_mem.status == "REMOVED":
+            org_mem.status = "ACTIVE"
+            org_mem.role_code = "viewer"
 
     create_notification(
         db,

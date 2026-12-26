@@ -6,6 +6,8 @@ from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
+from app.schemas.org_schemas import UserOrgMembershipSummary
+
 
 # --- Auth & Profile Schemas ---------------------------------------------------
 
@@ -13,7 +15,7 @@ class RegisterRequest(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=8, max_length=128)
     full_name: str = Field(..., min_length=2, max_length=150)
-    role: Literal["owner", "tenant"] = "owner"
+    role: Literal["owner", "tenant", "user", "member"] = "owner"
     phone: Optional[str] = Field(default=None, max_length=40)
     district: Optional[str] = Field(default=None, max_length=120)
     state: Optional[str] = Field(default=None, max_length=120)
@@ -22,6 +24,13 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=1, max_length=128)
+    org_type_code: Optional[str] = Field(default=None, max_length=64)
+    organization_id: Optional[uuid.UUID] = None
+
+
+class OrganizationContextSelectRequest(BaseModel):
+    org_type_code: Optional[str] = Field(default=None, max_length=64)
+    organization_id: Optional[uuid.UUID] = None
 
 
 class ForgotPasswordRequest(BaseModel):
@@ -37,9 +46,12 @@ class ProfileOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
+    supabase_user_id: Optional[uuid.UUID] = None
     email: str
     full_name: str
-    role: Literal["admin", "owner", "tenant"]
+    role: Literal["admin", "owner", "tenant", "user", "member"]
+    platform_role: str = "user"
+    is_super_admin: bool = False
     phone: Optional[str] = None
     organization: Optional[str] = None
     district: Optional[str] = None
@@ -47,6 +59,8 @@ class ProfileOut(BaseModel):
     is_active: bool
     email_notifications_enabled: bool
     preferred_unit_system: str
+    last_login_at: Optional[datetime] = None
+    memberships: list[UserOrgMembershipSummary] = []
     created_at: datetime
 
 
@@ -70,11 +84,30 @@ class AuthResponse(BaseModel):
     token_type: str = "bearer"
     auth_provider: str
     user: ProfileOut
+    authorized_organization_id: Optional[uuid.UUID] = None
+    authorized_org_type_code: Optional[str] = None
+    requires_onboarding: bool = False
 
 
 # --- House, Water Source & Member Schemas -------------------------------------
 
-WaterSourceType = Literal["Well", "Borewell", "Municipal supply", "Water tank", "Other"]
+WaterSourceType = Literal[
+    "Well",
+    "Open well",
+    "Borewell",
+    "Municipal supply",
+    "Water tank",
+    "River",
+    "Pond",
+    "Spring",
+    "Rainwater harvesting",
+    "Tanker",
+    "Public water supply",
+    "RO-treated water",
+    "Packaged water",
+    "Other",
+    "Custom",
+]
 
 
 class HouseCreateRequest(BaseModel):
@@ -87,6 +120,10 @@ class HouseCreateRequest(BaseModel):
     water_source: WaterSourceType
     description: str = Field(default="", max_length=2000)
     registration_date: Optional[date] = None
+    organization_id: Optional[uuid.UUID] = None
+    site_id: Optional[uuid.UUID] = None
+    facility_type: str = Field(default="House", max_length=60)
+    custom_fields_json: dict[str, Any] = {}
 
 
 class HouseUpdateRequest(BaseModel):
@@ -98,13 +135,17 @@ class HouseUpdateRequest(BaseModel):
     postal_code: Optional[str] = Field(default=None, min_length=3, max_length=20)
     water_source: Optional[WaterSourceType] = None
     description: Optional[str] = Field(default=None, max_length=2000)
+    site_id: Optional[uuid.UUID] = None
+    facility_type: Optional[str] = Field(default=None, max_length=60)
 
 
 class WaterSourceCreateRequest(BaseModel):
     source_name: str = Field(..., min_length=2, max_length=120)
     source_type: WaterSourceType
+    custom_source_type: Optional[str] = Field(default=None, max_length=80)
     description: str = Field(default="", max_length=1000)
     is_primary: bool = False
+    site_id: Optional[uuid.UUID] = None
 
 
 class WaterSourceOut(BaseModel):
@@ -112,8 +153,11 @@ class WaterSourceOut(BaseModel):
 
     id: uuid.UUID
     house_id: uuid.UUID
+    organization_id: Optional[uuid.UUID] = None
+    site_id: Optional[uuid.UUID] = None
     source_name: str
     source_type: str
+    custom_source_type: Optional[str] = None
     description: str
     is_primary: bool
     created_at: datetime
@@ -153,6 +197,9 @@ class HouseOut(BaseModel):
     description: str
     registration_date: date
     is_sample_data: bool
+    organization_id: Optional[uuid.UUID] = None
+    site_id: Optional[uuid.UUID] = None
+    facility_type: str = "House"
     created_at: datetime
     updated_at: datetime
 
@@ -184,6 +231,8 @@ class AnalysisPreviewRequest(BaseModel):
 class WaterTestCreateRequest(BaseModel):
     house_id: uuid.UUID
     water_source_id: Optional[uuid.UUID] = None
+    storage_facility_id: Optional[uuid.UUID] = None
+    sampling_point_id: Optional[uuid.UUID] = None
     water_source_label: Optional[str] = Field(default=None, max_length=80)
     sample_quantity_liters: float = Field(..., gt=0.0, le=100_000.0)
     treatment_quantity_liters: float = Field(..., gt=0.0, le=1_000_000.0)
@@ -226,12 +275,20 @@ class MLPredictionOut(BaseModel):
     probability_score: Optional[float] = None
 
 
+class RecommendationDecisionRequest(BaseModel):
+    decision_status: Literal["ACCEPTED", "REJECTED", "PENDING"]
+    decision_notes: str = Field(default="", max_length=1000)
+
+
 class RecommendationOut(BaseModel):
     overall_category: str
     treatment_quantity_liters: float
     requires_lab_testing: bool
     summary: str
     items: list[dict[str, Any]]
+    decision_status: str = "PENDING"
+    decision_notes: str = ""
+    decided_at: Optional[datetime] = None
 
 
 class WaterTestOut(BaseModel):
@@ -261,6 +318,7 @@ class WaterTestOut(BaseModel):
     notes: str
     test_stage: str = "INITIAL"
     original_test_id: Optional[uuid.UUID] = None
+    anomalies: list[dict[str, Any]] = Field(default_factory=list)
     created_at: datetime
 
 
@@ -333,10 +391,23 @@ class PublicVerificationOut(BaseModel):
 class IoTDeviceRegisterRequest(BaseModel):
     house_id: uuid.UUID
     water_source_id: Optional[uuid.UUID] = None
+    storage_facility_id: Optional[uuid.UUID] = None
+    sampling_point_id: Optional[uuid.UUID] = None
     device_name: str = Field(..., min_length=2, max_length=120)
     device_uid: Optional[str] = Field(default=None, min_length=3, max_length=80)
     hardware_type: str = Field(default="ESP32", max_length=60)
     is_simulated: bool = True
+    expected_interval_minutes: int = Field(default=15, ge=1, le=10080)
+    disconnect_threshold_minutes: int = Field(default=15, ge=1, le=10080)
+    calibration_interval_days: int = Field(default=30, ge=1, le=365)
+
+
+class IoTDeviceUpdateRequest(BaseModel):
+    expected_interval_minutes: Optional[int] = Field(default=None, ge=1, le=10080)
+    disconnect_threshold_minutes: Optional[int] = Field(default=None, ge=1, le=10080)
+    calibration_interval_days: Optional[int] = Field(default=None, ge=1, le=365)
+    is_active: Optional[bool] = None
+    mark_calibrated_now: bool = False
 
 
 class IoTDeviceOut(BaseModel):
@@ -352,8 +423,14 @@ class IoTDeviceOut(BaseModel):
     firmware_version: Optional[str] = None
     api_key_prefix: str
     status: str
+    is_active: bool = True
     is_simulated: bool
     last_seen_at: Optional[datetime] = None
+    expected_interval_minutes: int = 15
+    disconnect_threshold_minutes: int = 15
+    last_calibrated_at: Optional[datetime] = None
+    calibration_interval_days: int = 30
+    consecutive_error_count: int = 0
     created_at: datetime
 
 
@@ -384,7 +461,35 @@ class IoTSimulateRequest(BaseModel):
 
 # --- Treatment & Before-and-After Comparison Schemas --------------------------
 
-TreatmentStatusType = Literal["PLANNED", "IN_PROGRESS", "COMPLETED", "CANCELLED"]
+TreatmentStatusType = Literal[
+    "PLANNED",
+    "IN_PROGRESS",
+    "COMPLETED",
+    "CANCELLED",
+    "PENDING",
+    "COMPLETED_VERIFIED",
+    "COMPLETED_WARNING",
+    "REQUIRES_REVIEW",
+    "REJECTED",
+]
+
+
+class TreatmentVerificationPreviewRequest(BaseModel):
+    house_id: uuid.UUID
+    original_test_id: uuid.UUID
+    treatment_method: str = ""
+    target_parameter: str = "General"
+    treatment_quantity_liters: float = 20.0
+    water_volume_liters: Optional[float] = None
+    treatment_date: Optional[datetime] = None
+    status: TreatmentStatusType = "COMPLETED"
+    performed_by: str = ""
+    materials_used: str = ""
+    material_name: str = ""
+    material_quantity: Optional[float] = None
+    material_unit: str = ""
+    dosage_reference: str = ""
+    treatment_description: str = ""
 
 
 class TreatmentRecordCreateRequest(BaseModel):
@@ -394,11 +499,19 @@ class TreatmentRecordCreateRequest(BaseModel):
     target_parameter: str = Field(default="General", min_length=2, max_length=80)
     treatment_description: str = Field(default="", max_length=2000)
     treatment_quantity_liters: float = Field(..., gt=0.0, le=1_000_000.0)
+    water_volume_liters: Optional[float] = Field(default=None, gt=0.0, le=1_000_000.0)
     treatment_date: Optional[datetime] = None
     status: TreatmentStatusType = "COMPLETED"
     performed_by: str = Field(default="", max_length=160)
     materials_used: str = Field(default="", max_length=1000)
+    material_name: str = Field(default="", max_length=200)
+    material_quantity: Optional[float] = None
+    material_unit: str = Field(default="", max_length=40)
+    dosage_reference: str = Field(default="", max_length=1000)
     notes: str = Field(default="", max_length=2000)
+    alternative_explanation: str = Field(default="", max_length=2000)
+    warning_acknowledged: bool = False
+    enforce_verification: bool = False
 
 
 class TreatmentRecordUpdateRequest(BaseModel):
@@ -406,11 +519,18 @@ class TreatmentRecordUpdateRequest(BaseModel):
     target_parameter: Optional[str] = Field(default=None, min_length=2, max_length=80)
     treatment_description: Optional[str] = Field(default=None, max_length=2000)
     treatment_quantity_liters: Optional[float] = Field(default=None, gt=0.0, le=1_000_000.0)
+    water_volume_liters: Optional[float] = Field(default=None, gt=0.0, le=1_000_000.0)
     treatment_date: Optional[datetime] = None
     status: Optional[TreatmentStatusType] = None
     performed_by: Optional[str] = Field(default=None, max_length=160)
     materials_used: Optional[str] = Field(default=None, max_length=1000)
+    material_name: Optional[str] = Field(default=None, max_length=200)
+    material_quantity: Optional[float] = None
+    material_unit: Optional[str] = Field(default=None, max_length=40)
+    dosage_reference: Optional[str] = Field(default=None, max_length=1000)
     notes: Optional[str] = Field(default=None, max_length=2000)
+    alternative_explanation: Optional[str] = Field(default=None, max_length=2000)
+    warning_acknowledged: Optional[bool] = None
 
 
 class TreatmentRecordOut(BaseModel):
@@ -427,12 +547,26 @@ class TreatmentRecordOut(BaseModel):
     target_parameter: str
     treatment_description: str
     treatment_quantity_liters: float
+    water_volume_liters: Optional[float] = None
     treatment_date: datetime
     status: str
     performed_by: str
     materials_used: str
+    material_name: str = ""
+    material_quantity: Optional[float] = None
+    material_unit: str = ""
+    dosage_reference: str = ""
     notes: str
     supporting_document_filename: Optional[str] = None
+    verification_status: str = "UNVERIFIED"
+    verification_score: Optional[int] = None
+    verification_summary: str = ""
+    recommendation_snapshot_json: dict[str, Any] = Field(default_factory=dict)
+    verification_findings_json: dict[str, Any] = Field(default_factory=dict)
+    alternative_explanation: str = ""
+    warning_acknowledged: bool = False
+    acknowledged_by: Optional[uuid.UUID] = None
+    acknowledged_at: Optional[datetime] = None
     comparison_count: int = 0
     latest_comparison_id: Optional[uuid.UUID] = None
     created_at: datetime
@@ -480,6 +614,9 @@ class NotificationOut(BaseModel):
     test_id: Optional[uuid.UUID] = None
     report_id: Optional[uuid.UUID] = None
     iot_device_id: Optional[uuid.UUID] = None
+    treatment_id: Optional[uuid.UUID] = None
+    category: str = "WATER_QUALITY"
+    link_path: Optional[str] = None
     notification_type: str
     severity: str
     title: str

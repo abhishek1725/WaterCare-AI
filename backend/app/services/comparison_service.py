@@ -320,6 +320,7 @@ def create_treatment_comparison(
     comparison = TreatmentComparison(
         comparison_code=_generate_comparison_code(),
         house_id=house.id,
+        organization_id=house.organization_id,
         original_test_id=orig_loaded.id,
         treatment_record_id=treatment.id,
         post_treatment_test_id=post_loaded.id,
@@ -331,6 +332,36 @@ def create_treatment_comparison(
     )
     db.add(comparison)
     treatment.post_treatment_test_id = post_loaded.id
+
+    # Update treatment verification evidence with measured post-treatment findings
+    post_overall = post_loaded.overall_screening_result
+    another_review_required = (
+        overall_outcome in ("Deteriorated", "No Significant Change")
+        or post_overall != "Within acceptable limits"
+    )
+    findings = dict(treatment.verification_findings_json or {})
+    findings["post_treatment_evidence"] = {
+        "comparison_id": str(comparison.id),
+        "comparison_code": comparison.comparison_code,
+        "post_treatment_test_id": str(post_loaded.id),
+        "post_treatment_test_code": post_loaded.test_code,
+        "overall_outcome": overall_outcome,
+        "post_treatment_screening_result": post_overall,
+        "another_treatment_review_required": another_review_required,
+        "evaluated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    treatment.verification_findings_json = findings
+    if another_review_required and treatment.verification_status == "VERIFIED_MATCH":
+        treatment.verification_status = "REQUIRES_REVIEW"
+    elif (
+        not another_review_required
+        and treatment.verification_status in ("UNVERIFIED", "MATCH_WITH_WARNINGS")
+    ):
+        treatment.verification_summary = (
+            (treatment.verification_summary + " ").strip()
+            + f"Post-treatment test {post_loaded.test_code} confirmed '{post_overall}'."
+        )
+
     db.flush()
 
     severity = (

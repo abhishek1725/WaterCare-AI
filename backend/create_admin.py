@@ -87,35 +87,37 @@ def main() -> int:
         if user:
             user.full_name = args.name.strip() or user.full_name
             user.role = "admin"
+            user.platform_role = "super_admin"
             user.is_active = True
             user.password_hash = hash_password(raw_password)
-            action = "ADMIN_ACCOUNT_UPDATED"
+            action = "SUPER_ADMIN_ACCOUNT_UPDATED"
         else:
             user = Profile(
                 email=normalized_email,
                 full_name=args.name.strip(),
                 role="admin",
+                platform_role="super_admin",
                 is_active=True,
                 password_hash=hash_password(raw_password),
             )
             db.add(user)
             db.flush()
-            action = "ADMIN_ACCOUNT_CREATED"
+            action = "SUPER_ADMIN_ACCOUNT_CREATED"
 
         record_audit_log(
             db,
             actor_user_id=user.id,
-            actor_role="admin",
+            actor_role="super_admin",
             action=action,
             entity_type="profile",
             entity_id=str(user.id),
-            details={"email": user.email, "setup_mode": mode_note},
+            details={"email": user.email, "platform_role": "super_admin", "setup_mode": mode_note},
         )
         db.commit()
         db.refresh(user)
         print(
-            f"Admin account ready: email={user.email} | role={user.role} | "
-            f"is_active={user.is_active} | mode={mode_note}"
+            f"Platform Super Admin ready: email={user.email} | platform_role={user.platform_role} | "
+            f"role={user.role} | is_active={user.is_active} | mode={mode_note}"
         )
         return 0
     finally:

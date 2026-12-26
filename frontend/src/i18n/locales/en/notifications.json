@@ -1,0 +1,27 @@
+{
+  "title": "Smart Notification & Alert Center",
+  "subtitle": "Categorized water-quality alerts, IoT device connectivity notices, treatment follow-ups, and anomaly detections ({{count}} unread in view)",
+  "refreshAlerts": "Refresh Alerts",
+  "showingUnread": "Showing Unread",
+  "unreadOnly": "Unread Only",
+  "markAllRead": "Mark All Read",
+  "allSeverities": "All Severities",
+  "loading": "Loading notifications...",
+  "empty": "No notifications match these filters.",
+  "inspect": "Inspect",
+  "markRead": "Mark Read",
+  "categories": {
+    "all": "All Categories",
+    "WATER_QUALITY": "Water Quality",
+    "IOT_DEVICE": "IoT Devices",
+    "TREATMENT": "Treatment",
+    "ANOMALY": "Change Detection",
+    "SYSTEM": "System"
+  },
+  "severities": {
+    "critical": "Critical",
+    "warning": "Warning",
+    "info": "Info",
+    "success": "Success"
+  }
+}

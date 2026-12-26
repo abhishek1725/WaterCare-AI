@@ -13,10 +13,12 @@ from app.models.entities import (
     House,
     MLPrediction,
     Recommendation,
+    WaterQualityAnomaly,
     WaterReading,
     WaterSource,
     WaterTest,
 )
+from app.services.anomaly_service import run_change_detection_for_test, serialize_anomaly
 from app.services.audit_service import record_audit_log
 from app.services.notification_service import create_notification
 from app.services.recommendation_service import generate_recommendations
@@ -51,6 +53,8 @@ def execute_and_persist_water_test(
     is_sample_data: bool = False,
     test_stage: str = "INITIAL",
     original_test_id: Optional[uuid.UUID] = None,
+    storage_facility_id: Optional[uuid.UUID] = None,
+    sampling_point_id: Optional[uuid.UUID] = None,
 ) -> WaterTest:
     """Validate, assess via BIS rule engine + ML adapter, generate recommendations, and persist immutably."""
     resolved_tested_at = tested_at or datetime.now(timezone.utc)
@@ -83,6 +87,10 @@ def execute_and_persist_water_test(
     test_record = WaterTest(
         test_code=_generate_test_code(),
         house_id=house.id,
+        organization_id=house.organization_id,
+        site_id=house.site_id,
+        storage_facility_id=storage_facility_id,
+        sampling_point_id=sampling_point_id,
         water_source_id=water_source.id if water_source else None,
         user_id=actor_user_id,
         iot_device_id=iot_device_id,
@@ -148,6 +156,8 @@ def execute_and_persist_water_test(
         user_id=house.owner_id,
         house_id=house.id,
         test_id=test_record.id,
+        category="WATER_QUALITY",
+        dedup_key=f"new-test:{test_record.id}",
         notification_type="NEW_WATER_TEST",
         severity="info",
         title=f"New water test recorded{source_tag}: {house.house_name}",
@@ -163,6 +173,8 @@ def execute_and_persist_water_test(
             user_id=house.owner_id,
             house_id=house.id,
             test_id=test_record.id,
+            category="WATER_QUALITY",
+            dedup_key=f"attn:{test_record.id}",
             notification_type="ASSESSMENT_ATTENTION",
             severity="warning",
             title=f"Water screening requires attention: {house.house_name}",
@@ -177,6 +189,8 @@ def execute_and_persist_water_test(
             user_id=house.owner_id,
             house_id=house.id,
             test_id=test_record.id,
+            category="WATER_QUALITY",
+            dedup_key=f"outside:{test_record.id}",
             notification_type="OUTSIDE_LIMITS",
             severity="critical",
             title=f"Alert: Reading outside BIS limits ({house.house_name})",
@@ -186,6 +200,16 @@ def execute_and_persist_water_test(
                 "Accredited laboratory verification is advised."
             ),
         )
+
+    # Run historical change detection against same-property, same-source prior readings
+    run_change_detection_for_test(
+        db,
+        house=house,
+        current_test=test_record,
+        ph=ph,
+        turbidity_ntu=turbidity_ntu,
+        tds_ppm=tds_ppm,
+    )
 
     record_audit_log(
         db,
@@ -229,6 +253,18 @@ def serialize_water_test(test: WaterTest) -> dict:
         (ml.raw_output or {}).get("validation_status")
         if ml and ml.raw_output
         else ("DEVELOPMENT_UNVALIDATED" if test.ml_status == "AVAILABLE" else "PENDING_ARTIFACT")
+    )
+
+    from sqlalchemy.orm import object_session
+
+    sess = object_session(test)
+    anomaly_rows = (
+        sess.query(WaterQualityAnomaly)
+        .filter(WaterQualityAnomaly.test_id == test.id)
+        .order_by(WaterQualityAnomaly.created_at.desc())
+        .all()
+        if sess is not None
+        else []
     )
 
     return {
@@ -283,6 +319,9 @@ def serialize_water_test(test: WaterTest) -> dict:
                 "requires_lab_testing": rec.requires_lab_testing,
                 "summary": rec.summary,
                 "items": rec.items,
+                "decision_status": getattr(rec, "decision_status", "PENDING") or "PENDING",
+                "decision_notes": getattr(rec, "decision_notes", "") or "",
+                "decided_at": getattr(rec, "decided_at", None),
             }
             if rec
             else None
@@ -290,5 +329,6 @@ def serialize_water_test(test: WaterTest) -> dict:
         "notes": test.notes,
         "test_stage": test.test_stage,
         "original_test_id": test.original_test_id,
+        "anomalies": [serialize_anomaly(a) for a in anomaly_rows],
         "created_at": test.created_at,
     }

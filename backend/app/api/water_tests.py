@@ -7,7 +7,12 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session, joinedload
 
-from app.core.deps import get_authorized_house, get_current_user
+from app.core.deps import (
+    get_accessible_house_ids,
+    get_authorized_house,
+    get_current_user,
+    get_optional_org_id_header,
+)
 from app.database.session import get_db
 from app.ml.model_adapter import model_adapter
 from app.models.entities import House, HouseMember, Profile, TreatmentRecord, WaterSource, WaterTest
@@ -17,6 +22,7 @@ from app.schemas.schemas import (
     AnalysisPreviewRequest,
     MLPredictionOut,
     ModelStatusOut,
+    RecommendationDecisionRequest,
     RecommendationOut,
     WaterTestCreateRequest,
     WaterTestOut,
@@ -142,6 +148,8 @@ def create_water_test(
         notes=payload.notes.strip(),
         test_stage=payload.test_stage,
         original_test_id=orig_test.id if orig_test else None,
+        storage_facility_id=payload.storage_facility_id,
+        sampling_point_id=payload.sampling_point_id,
     )
     if tr and orig_test:
         create_treatment_comparison(
@@ -167,30 +175,27 @@ def create_water_test(
     return serialize_water_test(loaded)
 
 
-def _authorized_tests_query(db: Session, current_user: Profile):
+def _authorized_tests_query(db: Session, current_user: Profile, organization_id: Optional[uuid.UUID] = None):
     query = db.query(WaterTest).options(
         joinedload(WaterTest.house),
         joinedload(WaterTest.reading),
         joinedload(WaterTest.ml_prediction),
         joinedload(WaterTest.recommendation),
     )
-    if current_user.role == "admin":
-        return query
-    if current_user.role == "owner":
-        owned_house_ids = db.query(House.id).filter(House.owner_id == current_user.id).subquery()
-        return query.filter(WaterTest.house_id.in_(owned_house_ids))
-
-    permitted_house_ids = (
-        db.query(HouseMember.house_id)
-        .filter(HouseMember.user_id == current_user.id, HouseMember.can_view_history.is_(True))
-        .subquery()
+    allowed_ids = get_accessible_house_ids(
+        db,
+        current_user,
+        organization_id=organization_id,
+        require_history_permission=True,
     )
-    return query.filter(WaterTest.house_id.in_(permitted_house_ids))
+    return query.filter(WaterTest.house_id.in_(allowed_ids or [uuid.UUID(int=0)]))
 
 
 @router.get("/api/water-tests", response_model=list[WaterTestOut])
 def list_water_tests(
     house_id: Optional[uuid.UUID] = Query(default=None),
+    organization_id: Optional[uuid.UUID] = Query(default=None),
+    header_org_id: Optional[uuid.UUID] = Depends(get_optional_org_id_header),
     testing_method: Optional[str] = Query(default=None),
     data_source_type: Optional[str] = Query(default=None),
     screening_result: Optional[str] = Query(default=None),
@@ -200,7 +205,7 @@ def list_water_tests(
     current_user: Profile = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    query = _authorized_tests_query(db, current_user)
+    query = _authorized_tests_query(db, current_user, organization_id or header_org_id)
     if house_id:
         get_authorized_house(house_id, current_user, db, require_history_permission=True)
         query = query.filter(WaterTest.house_id == house_id)
@@ -264,3 +269,56 @@ def list_house_water_tests(
         .all()
     )
     return [serialize_water_test(t) for t in tests]
+
+
+@router.post("/api/water-tests/{test_id}/recommendation/decision", response_model=RecommendationOut)
+def record_recommendation_decision(
+    test_id: uuid.UUID,
+    payload: RecommendationDecisionRequest,
+    current_user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    from datetime import timezone
+    from app.models.entities import Recommendation
+    from app.services.audit_service import record_audit_log
+
+    test = (
+        db.query(WaterTest)
+        .options(joinedload(WaterTest.recommendation))
+        .filter(WaterTest.id == test_id)
+        .first()
+    )
+    if not test:
+        raise HTTPException(status_code=404, detail="Water test not found.")
+    house = get_authorized_house(test.house_id, current_user, db, require_owner_or_admin=True)
+    rec: Optional[Recommendation] = test.recommendation
+    if not rec:
+        raise HTTPException(status_code=404, detail="No recommendation record found for this test.")
+
+    rec.decision_status = payload.decision_status
+    rec.decision_notes = payload.decision_notes.strip()
+    rec.decided_by = current_user.id
+    rec.decided_at = datetime.now(timezone.utc)
+
+    record_audit_log(
+        db,
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+        action="RECOMMENDATION_DECISION_RECORDED",
+        entity_type="recommendation",
+        entity_id=str(rec.id),
+        organization_id=house.organization_id,
+        details={"test_id": str(test.id), "decision_status": rec.decision_status},
+    )
+    db.commit()
+    db.refresh(rec)
+    return RecommendationOut(
+        overall_category=rec.overall_category,
+        treatment_quantity_liters=rec.treatment_quantity_liters,
+        requires_lab_testing=rec.requires_lab_testing,
+        summary=rec.summary,
+        items=rec.items,
+        decision_status=rec.decision_status,
+        decision_notes=rec.decision_notes,
+        decided_at=rec.decided_at,
+    )

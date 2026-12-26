@@ -1,0 +1,265 @@
+{
+  "filters": {
+    "house": "Filter by House",
+    "allMyHouses": "All My Houses",
+    "allRegisteredHouses": "All Registered Houses",
+    "allAssignedHouses": "All Assigned Houses",
+    "fromDate": "From Date",
+    "toDate": "To Date"
+  },
+  "owner": {
+    "title": "House Owner Dashboard",
+    "subtitle": "Monitor residential water screening results, trends, reports, and notifications",
+    "newTest": "New Water Test",
+    "sampleNotePrefix": "Note:",
+    "sampleNoteBody": "Your workspace contains clearly marked [SAMPLE DATA] / SIMULATED records for demonstration alongside real manual tests.",
+    "kpi": {
+      "totalHouses": "Total Houses",
+      "totalTests": "Total Water Tests",
+      "acceptable": "Acceptable Limits",
+      "attention": "Requires Attention",
+      "outside": "Outside Limits"
+    },
+    "treatmentSection": {
+      "title": "Treatment & Before-and-After Retesting Status",
+      "completedCount": "Treatments Completed: {{count}}",
+      "improvedCount": "Improved: {{count}}",
+      "pendingRetests": "Pending Retests: {{count}}",
+      "pendingHeading": "Pending Post-Treatment Retesting",
+      "performPostTest": "Perform Post-Treatment Water Test"
+    },
+    "latestReading": {
+      "title": "Latest Water Reading",
+      "viewFull": "View Full Screening Analysis & Recommendations →",
+      "empty": "No water tests recorded yet.",
+      "addHouse": "Add House",
+      "runFirst": "Run First Test"
+    },
+    "trendChart": {
+      "title": "Water Quality Trend (Daily Averages)",
+      "explore": "Explore Detailed Trends",
+      "empty": "Complete manual or simulated tests to plot pH, turbidity, and TDS trends.",
+      "avgPh": "Avg pH",
+      "turbidity": "Turbidity (NTU)",
+      "tds": "TDS (ppm)"
+    },
+    "recentReports": {
+      "title": "Recent Screening Reports",
+      "allReports": "All Reports",
+      "empty": "No PDF screening reports generated yet."
+    },
+    "recentNotifications": {
+      "title": "Recent Notifications",
+      "viewAllUnread": "View All ({{count}} unread)",
+      "empty": "No notifications yet."
+    }
+  },
+  "admin": {
+    "title": "Administrator Control Center",
+    "subtitle": "Platform-wide properties, user access governance, water tests, and audit trails",
+    "loadDemo": "Load Sample Demo Data",
+    "seeding": "Seeding...",
+    "kpi": {
+      "totalUsers": "Total Users",
+      "totalHouses": "Total Houses",
+      "waterTests": "Water Tests",
+      "pdfReports": "PDF Reports",
+      "iotDevices": "IoT Devices"
+    },
+    "charts": {
+      "userDist": "User Role Distribution",
+      "assessmentDist": "Screening Assessment Distribution"
+    },
+    "users": {
+      "title": "User Access & Role Management",
+      "accountsCount": "{{count}} accounts",
+      "colUser": "User",
+      "colEmail": "Email",
+      "colRole": "Role",
+      "colStatus": "Status",
+      "colActions": "Actions",
+      "active": "Active",
+      "suspended": "Suspended",
+      "suspend": "Suspend",
+      "activate": "Activate"
+    },
+    "audit": {
+      "title": "Recent Audit Activity",
+      "empty": "No audit events recorded yet.",
+      "rolePrefix": "Role:"
+    },
+    "recentTests": {
+      "title": "Recent Water Tests",
+      "empty": "No water tests recorded yet."
+    }
+  },
+  "tenant": {
+    "title": "Tenant Water-Quality Portal",
+    "subtitle": "View authorized residences, latest screening assessments, and downloadable PDF reports",
+    "authorizedHouseLabel": "Authorized House",
+    "authorizedHousesTitle": "Authorized Houses ({{count}})",
+    "noHouses": "No houses have been assigned to your account yet. Ask your property owner to grant access using your registered email address.",
+    "sourcePrefix": "Source:",
+    "latestAssessmentsTitle": "Latest Available Assessments",
+    "fullHistory": "Full History",
+    "noAssessments": "No permitted assessments available yet.",
+    "authorizedReportsTitle": "Authorized Reports",
+    "noReports": "No downloadable screening reports available yet.",
+    "pdfBtn": "PDF",
+    "comparisonsTitle": "Before-and-After Treatment Comparisons"
+  },
+  "profile": {
+    "title": "User Profile",
+    "subtitle": "Manage your contact details and account profile",
+    "rolePrefix": "Role:",
+    "savedMsg": "Profile updated successfully.",
+    "fullName": "Full Name",
+    "phone": "Phone",
+    "organization": "Organization",
+    "district": "District",
+    "state": "State",
+    "saveBtn": "Save Profile"
+  },
+  "settings": {
+    "title": "System & Account Settings",
+    "subtitle": "Configure appearance, language, notification preferences, and inspect live ML integration readiness",
+    "appearanceTitle": "Appearance & Theme",
+    "appearanceDesc": "Switch between Light Mode and Dark Mode across every page and chart. Saved automatically.",
+    "languageTitle": "Application Language (English / മലയാളം)",
+    "languageDesc": "Switch the interface language immediately without refreshing or losing your session.",
+    "prefsTitle": "Notification & Display Preferences",
+    "savedMsg": "Preferences saved.",
+    "emailNotifTitle": "Email Notifications (Architecture Ready)",
+    "emailNotifDesc": "Opt-in flag for future SMTP/Resend alerts alongside in-app notifications.",
+    "unitSystem": "Unit System",
+    "metric": "Metric (Litres, ppm / mg/L, NTU)",
+    "imperial": "Imperial Display Reference",
+    "savePrefs": "Save Preferences",
+    "mlCardTitle": "Random Forest ML Adapter Status",
+    "configuredModel": "Configured Model:",
+    "validationStatus": "Validation Status:",
+    "featureOrder": "Strict Feature Order:",
+    "mlDisclaimer": "This development model was trained on synthetic threshold-labeled data and is not validated for real-world drinking-water safety. BIS IS 10500:2012 screening rules remain independent and authoritative."
+  },
+  "overview": {
+    "householdLabel": "Household",
+    "personalWorkspace": "Personal Workspace",
+    "headings": {
+      "household": "Household Water Overview",
+      "orgDynamic": "{{type}} Water Management Overview"
+    },
+    "welcomeTitle": "Welcome back!",
+    "welcomeSubtitle": "Monitor your water quality, manage sources and track treatment progress from one place.",
+    "newWaterTest": "New Water Test",
+    "systemInfoToggle": "System & AI Model Information",
+    "systemInfoNote": "BIS IS 10500:2012 screening rules operate independently of development ML classification.",
+    "quickActionsTitle": "Quick Actions",
+    "quickActions": {
+      "addSource": {
+        "title": "Add Water Source",
+        "desc": "Register a new tank, well, tap or other water source."
+      },
+      "conductTest": {
+        "title": "Conduct Water Test",
+        "desc": "Enter pH, turbidity and TDS values for analysis."
+      },
+      "recommendations": {
+        "title": "AI Recommendations",
+        "desc": "Review suggested actions for water quality issues."
+      },
+      "iotDevices": {
+        "title": "Manage IoT Devices",
+        "desc": "Connect and monitor your water sensors."
+      },
+      "reports": {
+        "title": "View Reports",
+        "desc": "Access water quality reports and certificates."
+      }
+    },
+    "metricsTitle": "Water Quality Overview",
+    "kpi": {
+      "totalSources": {
+        "title": "Total Water Sources",
+        "desc": "Across {{facilities}} registered location(s)"
+      },
+      "totalTests": {
+        "title": "Total Water Tests",
+        "desc": "Manual and IoT tests recorded"
+      },
+      "attentionSources": {
+        "title": "Sources Requiring Attention",
+        "desc": "Readings outside acceptable BIS limits"
+      },
+      "acceptableReadings": {
+        "title": "Acceptable Readings",
+        "desc": "Within BIS acceptable limits"
+      },
+      "pendingVerification": {
+        "title": "Pending Treatment Verification",
+        "desc": "Treatments awaiting retest or check"
+      },
+      "connectedIot": {
+        "title": "Connected IoT Devices",
+        "desc": "Actively reporting telemetry"
+      }
+    },
+    "latestSection": {
+      "title": "Latest Water Quality",
+      "subtitle": "Most recent test reading and separated BIS compliance vs. AI classification.",
+      "viewAllReadings": "View All Readings",
+      "bisComplianceLabel": "BIS Parameter Compliance",
+      "aiResultLabel": "AI Classification (Development Model)"
+    },
+    "treatmentProgress": {
+      "title": "Treatment Progress",
+      "subtitle": "Track pending actions, active treatments, and verified retests.",
+      "recsPending": "Recommendations pending",
+      "inProgress": "Treatments in progress",
+      "completed": "Treatments completed",
+      "retestsPending": "Retests pending",
+      "verifiedImprovements": "Verified improvements",
+      "openTreatments": "Open Treatment Management"
+    },
+    "trendsSection": {
+      "title": "Water Quality Trends",
+      "subtitle": "Switch between parameters and date ranges using stored test records.",
+      "latestComparison": "Latest comparison",
+      "exploreDetailed": "Explore Detailed Trends"
+    }
+  },
+  "onboardingChecklist": {
+    "title": "Let's get your water monitoring started.",
+    "progress": "{{completed}} of {{total}} setup steps completed.",
+    "stepLabel": "Step {{num}}",
+    "completedBadge": "Completed",
+    "skipOptional": "Skip optional step",
+    "connectLater": "Connect ESP32 IoT devices later",
+    "steps": {
+      "locations": {
+        "title": "Set Up Your Locations",
+        "desc": "Add your buildings, wards, departments or other monitoring locations.",
+        "action": "Add Location"
+      },
+      "sources": {
+        "title": "Add Water Sources",
+        "desc": "Register the tanks, wells, taps and other sources you want to monitor.",
+        "action": "Add Water Source"
+      },
+      "firstTest": {
+        "title": "Conduct Your First Water Test",
+        "desc": "Enter pH, turbidity and TDS measurements manually or from sensors.",
+        "action": "Start Water Test"
+      },
+      "aiAnalysis": {
+        "title": "Review AI Analysis",
+        "desc": "Understand the BIS compliance findings and recommended actions.",
+        "action": "View Analysis"
+      },
+      "iotOptional": {
+        "title": "Connect IoT Devices (Optional)",
+        "desc": "Connect ESP32-based sensors for automated readings.",
+        "action": "Manage Devices"
+      }
+    }
+  }
+}

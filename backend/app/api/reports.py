@@ -12,7 +12,12 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import get_settings
-from app.core.deps import get_authorized_house, get_current_user
+from app.core.deps import (
+    get_accessible_house_ids,
+    get_authorized_house,
+    get_current_user,
+    get_optional_org_id_header,
+)
 from app.core.security import hash_ip, rate_limiter
 from app.database.session import get_db
 from fastapi.encoders import jsonable_encoder
@@ -26,9 +31,11 @@ from app.models.entities import (
     WaterQualityReport,
     WaterTest,
 )
+from app.models.org_entities import Organization, OrganizationSite
 from app.reports.pdf_generator import (
     build_qr_png_bytes,
     generate_combined_comparison_pdf,
+    generate_malayalam_pdf,
     generate_screening_pdf,
 )
 from app.schemas.schemas import PublicVerificationOut, ReportGenerateRequest, ReportOut
@@ -87,6 +94,8 @@ def generate_report(
         if not comp:
             raise HTTPException(status_code=404, detail="Treatment comparison not found.")
         house = get_authorized_house(comp.house_id, current_user, db, require_owner_or_admin=True)
+        org_obj = db.query(Organization).filter(Organization.id == house.organization_id).first() if house.organization_id else None
+        site_obj = db.query(OrganizationSite).filter(OrganizationSite.id == house.site_id).first() if house.site_id else None
         post_test = comp.post_treatment_test
         comp_summary = comp.comparison_summary_json or {}
         post_snap = comp_summary.get("post_treatment_test") or {}
@@ -96,6 +105,8 @@ def generate_report(
             "verification_token": verification_token,
             "report_type": "COMBINED_COMPARISON",
             "comparison_code": comp.comparison_code,
+            "organization_name": org_obj.name if org_obj else "Household / Standalone",
+            "location_name": site_obj.name if site_obj else house.house_name,
             "property_id": house.property_id,
             "house_name": house.house_name,
             "owner_name": house.owner_name,
@@ -127,6 +138,7 @@ def generate_report(
             test_id=comp.post_treatment_test_id,
             comparison_id=comp.id,
             house_id=house.id,
+            organization_id=house.organization_id,
             generated_by=current_user.id,
             title="BEFORE-AND-AFTER WATER TREATMENT COMPARISON REPORT",
             overall_screening_result=comp.post_treatment_screening_result,
@@ -178,6 +190,8 @@ def generate_report(
         raise HTTPException(status_code=404, detail="Water test not found.")
 
     house = get_authorized_house(test.house_id, current_user, db, require_owner_or_admin=True)
+    org_obj = db.query(Organization).filter(Organization.id == house.organization_id).first() if house.organization_id else None
+    site_obj = db.query(OrganizationSite).filter(OrganizationSite.id == house.site_id).first() if house.site_id else None
     reading = test.reading
     ml = test.ml_prediction
     rec = test.recommendation
@@ -223,6 +237,8 @@ def generate_report(
         "report_number": report_number,
         "verification_token": verification_token,
         "report_type": "SINGLE_TEST",
+        "organization_name": org_obj.name if org_obj else "Household / Standalone",
+        "location_name": site_obj.name if site_obj else house.house_name,
         "property_id": house.property_id,
         "house_name": house.house_name,
         "owner_name": house.owner_name,
@@ -270,6 +286,7 @@ def generate_report(
         verification_token=verification_token,
         test_id=test.id,
         house_id=house.id,
+        organization_id=house.organization_id,
         generated_by=current_user.id,
         title="AI-ASSISTED WATER QUALITY SCREENING REPORT",
         overall_screening_result=test.overall_screening_result,
@@ -311,20 +328,22 @@ def generate_report(
 @router.get("/api/reports", response_model=list[ReportOut])
 def list_reports(
     house_id: Optional[uuid.UUID] = Query(default=None),
+    organization_id: Optional[uuid.UUID] = Query(default=None),
+    header_org_id: Optional[uuid.UUID] = Depends(get_optional_org_id_header),
     current_user: Profile = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    query = db.query(WaterQualityReport).options(joinedload(WaterQualityReport.house))
-    if current_user.role == "owner":
-        owned_ids = db.query(House.id).filter(House.owner_id == current_user.id).subquery()
-        query = query.filter(WaterQualityReport.house_id.in_(owned_ids))
-    elif current_user.role == "tenant":
-        member_ids = (
-            db.query(HouseMember.house_id)
-            .filter(HouseMember.user_id == current_user.id, HouseMember.can_download_reports.is_(True))
-            .subquery()
-        )
-        query = query.filter(WaterQualityReport.house_id.in_(member_ids))
+    allowed_ids = get_accessible_house_ids(
+        db,
+        current_user,
+        organization_id=organization_id or header_org_id,
+        require_report_permission=True,
+    )
+    query = (
+        db.query(WaterQualityReport)
+        .options(joinedload(WaterQualityReport.house))
+        .filter(WaterQualityReport.house_id.in_(allowed_ids or [uuid.UUID(int=0)]))
+    )
 
     if house_id:
         get_authorized_house(house_id, current_user, db, require_report_permission=True)
@@ -355,6 +374,7 @@ def get_report(
 @router.get("/api/reports/{report_id}/download")
 def download_report_pdf(
     report_id: uuid.UUID,
+    lang: str = Query(default="en", pattern="^(en|ml)$"),
     current_user: Profile = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -368,23 +388,38 @@ def download_report_pdf(
         raise HTTPException(status_code=404, detail="Report not found.")
     get_authorized_house(report.house_id, current_user, db, require_report_permission=True)
 
-    pdf_path = Path(report.pdf_storage_path)
-    if not pdf_path.exists():
-        # Regenerate seamlessly from immutable snapshot if disk cache was cleaned
-        if report.report_type == "COMBINED_COMPARISON":
-            generate_combined_comparison_pdf(
+    settings = get_settings()
+    if lang == "ml":
+        ml_filename = report.pdf_filename.replace(".pdf", "-ml.pdf")
+        pdf_path = settings.resolved_reports_dir / ml_filename
+        if not pdf_path.exists():
+            generate_malayalam_pdf(
                 pdf_path,
                 report_number=report.report_number,
                 qr_payload_url=report.qr_payload_url,
                 snapshot=report.snapshot_json,
+                report_type=report.report_type,
             )
-        else:
-            generate_screening_pdf(
-                pdf_path,
-                report_number=report.report_number,
-                qr_payload_url=report.qr_payload_url,
-                snapshot=report.snapshot_json,
-            )
+        download_filename = ml_filename
+    else:
+        pdf_path = Path(report.pdf_storage_path)
+        if not pdf_path.exists():
+            # Regenerate seamlessly from immutable snapshot if disk cache was cleaned
+            if report.report_type == "COMBINED_COMPARISON":
+                generate_combined_comparison_pdf(
+                    pdf_path,
+                    report_number=report.report_number,
+                    qr_payload_url=report.qr_payload_url,
+                    snapshot=report.snapshot_json,
+                )
+            else:
+                generate_screening_pdf(
+                    pdf_path,
+                    report_number=report.report_number,
+                    qr_payload_url=report.qr_payload_url,
+                    snapshot=report.snapshot_json,
+                )
+        download_filename = report.pdf_filename
 
     record_audit_log(
         db,
@@ -393,13 +428,14 @@ def download_report_pdf(
         action="REPORT_DOWNLOADED",
         entity_type="report",
         entity_id=str(report.id),
+        details={"lang": lang},
     )
     db.commit()
 
     return FileResponse(
         path=str(pdf_path),
         media_type="application/pdf",
-        filename=report.pdf_filename,
+        filename=download_filename,
     )
 
 

@@ -1,0 +1,163 @@
+{
+  "brand": {
+    "name": "WaterCare AI",
+    "tagline": "Smart Water Screening",
+    "headerBanner": "BIS IS 10500:2012 Screening Engine • Modular ML Ready"
+  },
+  "language": {
+    "label": "Language",
+    "english": "EN",
+    "malayalam": "മലയാളം",
+    "switchToEnglish": "Switch language to English",
+    "switchToMalayalam": "Switch language to Malayalam"
+  },
+  "theme": {
+    "switcherLabel": "Theme switcher",
+    "switchToLight": "Switch to Light Mode",
+    "switchToDark": "Switch to Dark Mode",
+    "lightMode": "Light Mode",
+    "darkMode": "Dark Mode",
+    "light": "Light",
+    "dark": "Dark"
+  },
+  "nav": {
+    "primaryLabel": "Primary navigation",
+    "groups": {
+      "overview": "Workspace",
+      "operations": "Screening & Treatment",
+      "iot": "IoT & Reporting",
+      "account": "Account",
+      "workspace": "Workspace",
+      "waterManagement": "Water Management",
+      "treatment": "Treatment & Improvement",
+      "devicesReports": "Devices & Reports",
+      "settings": "Settings",
+      "platformAdmin": "Platform Administration"
+    },
+    "sidebar": {
+      "overview": "Overview",
+      "locationsBuildings": "Locations & Buildings",
+      "usersMembers": "Users & Members",
+      "waterSources": "Water Sources",
+      "waterTesting": "Water Quality Testing",
+      "waterTrends": "Water Quality Trends",
+      "testHistory": "Test History",
+      "aiRecommendations": "AI Recommendations",
+      "treatmentRecords": "Treatment Records",
+      "treatmentVerification": "Treatment Verification",
+      "iotMonitoring": "IoT Monitoring",
+      "deviceManagement": "Device Management",
+      "reportsCertificates": "Reports & Certificates",
+      "orgSettings": "Organization Settings",
+      "myAccount": "My Account"
+    },
+    "expandSidebar": "Expand sidebar",
+    "collapseSidebar": "Collapse sidebar",
+    "adminDashboard": "Admin Dashboard",
+    "ownerDashboard": "Owner Dashboard",
+    "tenantDashboard": "Tenant Dashboard",
+    "houses": "Houses & Properties",
+    "registerHouse": "Register House",
+    "waterTesting": "Water Quality Testing",
+    "treatments": "Treatments",
+    "analytics": "Trend Analytics",
+    "history": "Historical Readings",
+    "iotMonitoring": "IoT Monitoring",
+    "iotDevices": "IoT Devices",
+    "reports": "Screening Reports",
+    "notifications": "Notifications",
+    "profile": "Profile",
+    "settings": "Settings",
+    "orgDashboard": "Organization Dashboard",
+    "orgResources": "Sites, Sources & Tanks",
+    "orgMembers": "Members & Roles",
+    "orgEnrollments": "Panchayat & Enrollments",
+    "orgProfile": "Org Profile & Audit",
+    "onboarding": "Join / Create Org",
+    "superAdminConsole": "Super Admin Console",
+    "signOut": "Sign Out",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu"
+  },
+  "actions": {
+    "save": "Save",
+    "saving": "Saving...",
+    "saveChanges": "Save Changes",
+    "cancel": "Cancel",
+    "edit": "Edit",
+    "delete": "Delete",
+    "deleting": "Deleting...",
+    "submit": "Submit",
+    "search": "Search",
+    "filter": "Filter",
+    "download": "Download",
+    "upload": "Upload",
+    "back": "Back",
+    "viewDetails": "View Details",
+    "viewAll": "View All",
+    "preview": "Preview",
+    "close": "Close",
+    "confirm": "Confirm",
+    "approve": "Approve",
+    "reject": "Reject",
+    "actions": "Actions"
+  },
+  "status": {
+    "saving": "Saving..."
+  },
+  "states": {
+    "loading": "Loading...",
+    "noData": "No data available.",
+    "error": "An error occurred.",
+    "success": "Completed successfully.",
+    "na": "N/A",
+    "notSpecified": "Not specified"
+  },
+  "roles": {
+    "admin": "Admin",
+    "owner": "House Owner",
+    "tenant": "Tenant",
+    "system": "System"
+  },
+  "screeningStatus": {
+    "acceptable": "Within acceptable limits",
+    "attention": "Requires attention",
+    "outside": "Outside reference limits"
+  },
+  "dataSource": {
+    "simulated": "SIMULATED",
+    "realIot": "REAL IOT",
+    "manual": "MANUAL",
+    "sampleTag": "(SAMPLE)"
+  },
+  "mlStatus": {
+    "available": "Random Forest development model active (not independently validated)",
+    "pending": "ML model integration pending"
+  },
+  "limitation": {
+    "prefix": "Screening Scope & Limitation:",
+    "text": "Assessment is based on pH, turbidity and TDS only. Microbiological and other chemical contaminants have not been tested. This report does not establish complete drinking-water safety."
+  },
+  "waterSources": {
+    "Well": "Well",
+    "Borewell": "Borewell",
+    "Municipal supply": "Municipal supply",
+    "Water tank": "Water tank",
+    "Other": "Other"
+  },
+  "parameters": {
+    "pH": "pH",
+    "Turbidity": "Turbidity",
+    "TDS": "TDS",
+    "Multiple Parameters": "Multiple Parameters",
+    "General": "General",
+    "None": "None"
+  },
+  "units": {
+    "L": "L",
+    "litres": "Litres",
+    "NTU": "NTU",
+    "ppm": "ppm",
+    "mgL": "mg/L"
+  }
+}

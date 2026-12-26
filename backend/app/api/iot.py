@@ -1,5 +1,6 @@
 """IoT device registration, ESP32 ingestion, status monitoring, and simulation endpoints."""
 
+from datetime import datetime, timezone
 import secrets
 import uuid
 from typing import Optional
@@ -7,7 +8,12 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from sqlalchemy.orm import Session, joinedload
 
-from app.core.deps import get_authorized_house, get_current_user
+from app.core.deps import (
+    get_accessible_house_ids,
+    get_authorized_house,
+    get_current_user,
+    get_optional_org_id_header,
+)
 from app.core.security import generate_device_api_key
 from app.database.session import get_db
 from app.iot.iot_service import (
@@ -22,6 +28,7 @@ from app.schemas.schemas import (
     IoTDeviceOut,
     IoTDeviceRegisterRequest,
     IoTDeviceRegisterResponse,
+    IoTDeviceUpdateRequest,
     IoTReadingIngestRequest,
     IoTSimulateRequest,
     WaterTestOut,
@@ -46,8 +53,14 @@ def _serialize_device(dev: IoTDevice) -> IoTDeviceOut:
         firmware_version=dev.firmware_version,
         api_key_prefix=dev.api_key_prefix,
         status=dev.status,
+        is_active=bool(getattr(dev, "is_active", True)),
         is_simulated=dev.is_simulated,
         last_seen_at=dev.last_seen_at,
+        expected_interval_minutes=getattr(dev, "expected_interval_minutes", 15) or 15,
+        disconnect_threshold_minutes=getattr(dev, "disconnect_threshold_minutes", 15) or 15,
+        last_calibrated_at=getattr(dev, "last_calibrated_at", None),
+        calibration_interval_days=getattr(dev, "calibration_interval_days", 30) or 30,
+        consecutive_error_count=getattr(dev, "consecutive_error_count", 0) or 0,
         created_at=dev.created_at,
     )
 
@@ -70,7 +83,11 @@ def register_iot_device(
     raw_key, prefix, key_hash = generate_device_api_key()
     device = IoTDevice(
         house_id=house.id,
+        organization_id=house.organization_id,
+        site_id=house.site_id,
         water_source_id=payload.water_source_id,
+        storage_facility_id=payload.storage_facility_id,
+        sampling_point_id=payload.sampling_point_id,
         owner_id=house.owner_id,
         device_uid=device_uid,
         device_name=payload.device_name.strip(),
@@ -79,6 +96,10 @@ def register_iot_device(
         api_key_prefix=prefix,
         status="PROVISIONED",
         is_simulated=payload.is_simulated,
+        expected_interval_minutes=payload.expected_interval_minutes,
+        disconnect_threshold_minutes=payload.disconnect_threshold_minutes,
+        calibration_interval_days=payload.calibration_interval_days,
+        last_calibrated_at=datetime.now(timezone.utc),
     )
     db.add(device)
     db.flush()
@@ -105,20 +126,18 @@ def register_iot_device(
 @router.get("/devices", response_model=list[IoTDeviceOut])
 def list_iot_devices(
     house_id: Optional[uuid.UUID] = Query(default=None),
+    organization_id: Optional[uuid.UUID] = Query(default=None),
+    header_org_id: Optional[uuid.UUID] = Depends(get_optional_org_id_header),
     current_user: Profile = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     refresh_disconnected_devices(db)
-    query = db.query(IoTDevice).options(joinedload(IoTDevice.house))
-    if current_user.role == "owner":
-        query = query.filter(IoTDevice.owner_id == current_user.id)
-    elif current_user.role == "tenant":
-        member_house_ids = (
-            db.query(HouseMember.house_id)
-            .filter(HouseMember.user_id == current_user.id)
-            .subquery()
-        )
-        query = query.filter(IoTDevice.house_id.in_(member_house_ids))
+    allowed_ids = get_accessible_house_ids(db, current_user, organization_id=organization_id or header_org_id)
+    query = (
+        db.query(IoTDevice)
+        .options(joinedload(IoTDevice.house))
+        .filter(IoTDevice.house_id.in_(allowed_ids or [uuid.UUID(int=0)]))
+    )
 
     if house_id:
         get_authorized_house(house_id, current_user, db)
@@ -126,6 +145,60 @@ def list_iot_devices(
 
     devices = query.order_by(IoTDevice.created_at.desc()).all()
     return [_serialize_device(d) for d in devices]
+
+
+@router.patch("/devices/{device_id}", response_model=IoTDeviceOut)
+def update_iot_device_settings(
+    device_id: uuid.UUID,
+    payload: IoTDeviceUpdateRequest,
+    current_user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    device = (
+        db.query(IoTDevice)
+        .options(joinedload(IoTDevice.house))
+        .filter(IoTDevice.id == device_id)
+        .first()
+    )
+    if not device:
+        raise HTTPException(status_code=404, detail="IoT device not found.")
+    get_authorized_house(device.house_id, current_user, db, require_owner_or_admin=True)
+
+    if payload.expected_interval_minutes is not None:
+        device.expected_interval_minutes = payload.expected_interval_minutes
+    if payload.disconnect_threshold_minutes is not None:
+        device.disconnect_threshold_minutes = payload.disconnect_threshold_minutes
+    if payload.calibration_interval_days is not None:
+        device.calibration_interval_days = payload.calibration_interval_days
+    if payload.is_active is not None:
+        device.is_active = payload.is_active
+        if not payload.is_active:
+            device.status = "INACTIVE"
+        elif device.status == "INACTIVE":
+            device.status = "ONLINE" if device.last_seen_at else "PROVISIONED"
+    if payload.mark_calibrated_now:
+        device.last_calibrated_at = datetime.now(timezone.utc)
+        if device.status == "ERROR" and device.is_active:
+            device.status = "ONLINE" if device.last_seen_at else "PROVISIONED"
+            device.consecutive_error_count = 0
+
+    record_audit_log(
+        db,
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+        action="IOT_DEVICE_UPDATED",
+        entity_type="iot_device",
+        entity_id=str(device.id),
+        details={
+            "expected_interval_minutes": device.expected_interval_minutes,
+            "disconnect_threshold_minutes": device.disconnect_threshold_minutes,
+            "calibration_interval_days": device.calibration_interval_days,
+            "mark_calibrated_now": payload.mark_calibrated_now,
+        },
+    )
+    db.commit()
+    db.refresh(device)
+    return _serialize_device(device)
 
 
 @router.post("/readings")

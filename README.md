@@ -105,3 +105,10 @@ npm run build
 
 ## Supabase Production Configuration
 See [database/SETUP.md](database/SETUP.md) for applying `database/schema.sql` and `database/policies.sql` in Supabase and configuring `AUTH_PROVIDER=supabase` and `DATABASE_URL`.
+
+---
+
+## Multi-Organization Governance & Extended Capabilities
+- **Two-Level Administration**: Platform Super Admin (`/super-admin`) manages dynamic `OrganizationType` definitions (including `is_public` and `allow_self_join`), organization approvals, platform users, and audited support grants; Organization Admin (`/org`) manages sites/wards, buildings/facilities, sources, storage tanks, sampling points, members, invitations, self-join requests, and location-scoped member assignments (`location_manager`, `operator`, `monitoring_staff`, `inspector`, `viewer`).
+- **Dynamic Organization Onboarding**: The split-screen landing page dynamically loads active public types via `GET /api/organization-types` and routes through `/register?orgType=<code>` and `/onboarding` (Create New Organization or Search & Request Join Existing Organization).
+- **Treatment Verification & Operator Decisions**: Supports `ACCEPTED` / `REJECTED` operator decisions on recommendations (`POST /api/water-tests/{test_id}/recommendation/decision`), rule-based treatment record verification, linked post-treatment retesting, and before-and-after PDF reports with organization/location metadata and privacy-preserving QR verification.

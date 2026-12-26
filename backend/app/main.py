@@ -5,7 +5,20 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import admin, auth, dashboard, houses, iot, notifications, reports, treatments, water_tests
+from app.api import (
+    admin,
+    auth,
+    dashboard,
+    houses,
+    iot,
+    notifications,
+    org_resources,
+    organizations,
+    reports,
+    super_admin,
+    treatments,
+    water_tests,
+)
 from app.core.config import get_settings
 from app.core.logging_config import setup_logging
 from app.database.base import Base
@@ -13,6 +26,7 @@ from app.database.session import SessionLocal, engine
 from app.ml.model_adapter import model_adapter
 from app.models import entities  # noqa: F401
 from app.services.demo_seeder import seed_demo_workspace
+from app.services.platform_seed_service import ensure_platform_catalog, migrate_legacy_records_to_orgs
 
 settings = get_settings()
 setup_logging(settings.debug)
@@ -23,12 +37,14 @@ async def lifespan(app: FastAPI):  # noqa: ARG001
     # Ensure schema tables exist in local SQLite dev mode; Supabase Postgres uses schema.sql / Alembic
     if settings.database_url.startswith("sqlite"):
         Base.metadata.create_all(bind=engine)
-    if settings.seed_demo_on_empty:
-        db = SessionLocal()
-        try:
+    db = SessionLocal()
+    try:
+        ensure_platform_catalog(db)
+        if settings.seed_demo_on_empty:
             seed_demo_workspace(db)
-        finally:
-            db.close()
+        migrate_legacy_records_to_orgs(db)
+    finally:
+        db.close()
     # Warm up ML adapter status check once (non-blocking if absent)
     model_adapter.get_status()
     yield
@@ -63,6 +79,9 @@ app.include_router(dashboard.router)
 app.include_router(iot.router)
 app.include_router(notifications.router)
 app.include_router(admin.router)
+app.include_router(super_admin.router)
+app.include_router(organizations.router)
+app.include_router(org_resources.router)
 app.include_router(treatments.router)
 
 

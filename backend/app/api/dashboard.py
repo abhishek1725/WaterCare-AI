@@ -8,7 +8,12 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session, joinedload
 
-from app.core.deps import get_authorized_house, get_current_user
+from app.core.deps import (
+    get_accessible_house_ids,
+    get_authorized_house,
+    get_current_user,
+    get_optional_org_id_header,
+)
 from app.database.session import get_db
 from app.ml.model_adapter import model_adapter
 from app.models.entities import (
@@ -20,36 +25,37 @@ from app.models.entities import (
     Profile,
     TreatmentComparison,
     TreatmentRecord,
+    WaterQualityAnomaly,
     WaterQualityReport,
+    WaterSource,
     WaterTest,
 )
+from app.services.analytics_service import build_water_quality_analytics
+from app.services.anomaly_service import serialize_anomaly
 from app.services.water_test_service import serialize_water_test
 
-router = APIRouter(prefix="/api/dashboard", tags=["Dashboard & Analytics"])
+router = APIRouter(tags=["Dashboard & Analytics"])
 
 
-def _scoped_house_ids(db: Session, current_user: Profile) -> Optional[list[uuid.UUID]]:
-    if current_user.role == "admin":
-        return None
-    if current_user.role == "owner":
-        return [row[0] for row in db.query(House.id).filter(House.owner_id == current_user.id).all()]
-    return [
-        row[0]
-        for row in db.query(HouseMember.house_id)
-        .filter(HouseMember.user_id == current_user.id)
-        .all()
-    ]
+def _scoped_house_ids(
+    db: Session,
+    current_user: Profile,
+    organization_id: Optional[uuid.UUID] = None,
+) -> list[uuid.UUID]:
+    return get_accessible_house_ids(db, current_user, organization_id=organization_id)
 
 
-@router.get("/summary")
+@router.get("/api/dashboard/summary")
 def get_dashboard_summary(
     house_id: Optional[uuid.UUID] = Query(default=None),
+    organization_id: Optional[uuid.UUID] = Query(default=None),
+    header_org_id: Optional[uuid.UUID] = Depends(get_optional_org_id_header),
     date_from: Optional[datetime] = Query(default=None),
     date_to: Optional[datetime] = Query(default=None),
     current_user: Profile = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    scoped_ids = _scoped_house_ids(db, current_user)
+    scoped_ids = _scoped_house_ids(db, current_user, organization_id or header_org_id)
     if house_id:
         get_authorized_house(house_id, current_user, db)
         scoped_ids = [house_id]
@@ -63,6 +69,7 @@ def get_dashboard_summary(
     )
     report_q = db.query(WaterQualityReport).options(joinedload(WaterQualityReport.house))
     device_q = db.query(IoTDevice)
+    source_q = db.query(WaterSource)
 
     if scoped_ids is not None:
         if not scoped_ids:
@@ -73,6 +80,7 @@ def get_dashboard_summary(
         test_q = test_q.filter(WaterTest.house_id.in_(scoped_filter_ids))
         report_q = report_q.filter(WaterQualityReport.house_id.in_(scoped_filter_ids))
         device_q = device_q.filter(IoTDevice.house_id.in_(scoped_filter_ids))
+        source_q = source_q.filter(WaterSource.house_id.in_(scoped_filter_ids))
 
     if date_from:
         test_q = test_q.filter(WaterTest.tested_at >= date_from)
@@ -122,15 +130,17 @@ def get_dashboard_summary(
             "treatment_date": tr.treatment_date,
         }
         for tr in treatments
-        if tr.status == "COMPLETED" and tr.id not in compared_treatment_ids
+        if tr.status in ("COMPLETED", "COMPLETED_VERIFIED", "COMPLETED_WARNING") and tr.id not in compared_treatment_ids
     ]
 
     summary: dict = {
         "role": current_user.role,
         "total_houses": house_q.count(),
+        "total_water_sources": source_q.count(),
         "total_tests": len(tests),
         "total_reports": report_q.count(),
         "total_iot_devices": device_q.count(),
+        "connected_iot_devices": device_q.filter(IoTDevice.status == "ONLINE").count(),
         "assessment_counts": {
             "acceptable": acceptable_count,
             "requires_attention": attention_count,
@@ -169,7 +179,29 @@ def get_dashboard_summary(
         "has_sample_data": any(t.is_sample_data for t in tests),
         "treatment_summary": {
             "total_treatments": len(treatments),
-            "completed_treatments": sum(1 for tr in treatments if tr.status == "COMPLETED"),
+            "recommendations_pending": sum(
+                1
+                for t in tests
+                if t.overall_screening_result != "Within acceptable limits"
+                and t.recommendation is not None
+                and (getattr(t.recommendation, "decision_status", "PENDING") or "PENDING") == "PENDING"
+            ),
+            "in_progress_treatments": sum(
+                1 for tr in treatments if tr.status in ("PLANNED", "IN_PROGRESS", "PENDING")
+            ),
+            "completed_treatments": sum(
+                1 for tr in treatments if tr.status in ("COMPLETED", "COMPLETED_VERIFIED", "COMPLETED_WARNING")
+            ),
+            "pending_treatment_verifications": sum(
+                1
+                for tr in treatments
+                if tr.verification_status
+                in ("MATCH_WITH_WARNINGS", "TREATMENT_MISMATCH", "DOSAGE_NOT_VALIDATED", "INCOMPLETE_RECORD", "REQUIRES_REVIEW")
+                or (
+                    tr.status in ("COMPLETED", "COMPLETED_VERIFIED", "COMPLETED_WARNING")
+                    and tr.id not in compared_treatment_ids
+                )
+            ),
             "pending_retests_count": len(pending_retests),
             "pending_retests": pending_retests[:5],
             "total_comparisons": len(comparisons),
@@ -193,7 +225,7 @@ def get_dashboard_summary(
         },
     }
 
-    if current_user.role == "admin":
+    if current_user.is_platform_super_admin:
         all_users = db.query(Profile).all()
         role_counts = {
             "admin": sum(1 for u in all_users if u.role == "admin"),
@@ -232,16 +264,18 @@ def get_dashboard_summary(
     return summary
 
 
-@router.get("/trends")
+@router.get("/api/dashboard/trends")
 def get_dashboard_trends(
     granularity: Literal["daily", "weekly", "monthly"] = Query(default="daily"),
     house_id: Optional[uuid.UUID] = Query(default=None),
+    organization_id: Optional[uuid.UUID] = Query(default=None),
+    header_org_id: Optional[uuid.UUID] = Depends(get_optional_org_id_header),
     date_from: Optional[datetime] = Query(default=None),
     date_to: Optional[datetime] = Query(default=None),
     current_user: Profile = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    scoped_ids = _scoped_house_ids(db, current_user)
+    scoped_ids = _scoped_house_ids(db, current_user, organization_id or header_org_id)
     if house_id:
         get_authorized_house(house_id, current_user, db, require_history_permission=True)
         scoped_ids = [house_id]
@@ -298,3 +332,61 @@ def get_dashboard_trends(
         "granularity": granularity,
         "points": series,
     }
+
+
+@router.get("/api/analytics/trends")
+def get_water_quality_analytics(
+    house_id: Optional[uuid.UUID] = Query(default=None),
+    organization_id: Optional[uuid.UUID] = Query(default=None),
+    header_org_id: Optional[uuid.UUID] = Depends(get_optional_org_id_header),
+    water_source_id: Optional[uuid.UUID] = Query(default=None),
+    testing_method: Optional[Literal["MANUAL", "IOT"]] = Query(default=None),
+    preset: Optional[Literal["7d", "30d", "3m", "6m", "custom", "all"]] = Query(default=None),
+    date_from: Optional[datetime] = Query(default=None),
+    date_to: Optional[datetime] = Query(default=None),
+    current_user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    scoped_ids = _scoped_house_ids(db, current_user, organization_id or header_org_id)
+    if house_id:
+        get_authorized_house(house_id, current_user, db, require_history_permission=True)
+        scoped_ids = [house_id]
+
+    return build_water_quality_analytics(
+        db,
+        user_id=current_user.id,
+        scoped_house_ids=scoped_ids,
+        house_id=house_id,
+        water_source_id=water_source_id,
+        testing_method=testing_method,
+        preset=preset,
+        date_from=date_from,
+        date_to=date_to,
+    )
+
+
+@router.get("/api/analytics/anomalies")
+def get_water_quality_anomalies(
+    house_id: Optional[uuid.UUID] = Query(default=None),
+    organization_id: Optional[uuid.UUID] = Query(default=None),
+    header_org_id: Optional[uuid.UUID] = Depends(get_optional_org_id_header),
+    water_source_id: Optional[uuid.UUID] = Query(default=None),
+    parameter: Optional[str] = Query(default=None),
+    current_user: Profile = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    scoped_ids = _scoped_house_ids(db, current_user, organization_id or header_org_id)
+    if house_id:
+        get_authorized_house(house_id, current_user, db, require_history_permission=True)
+        scoped_ids = [house_id]
+
+    q = db.query(WaterQualityAnomaly)
+    if scoped_ids is not None:
+        q = q.filter(WaterQualityAnomaly.house_id.in_(scoped_ids or [uuid.UUID(int=0)]))
+    if water_source_id:
+        q = q.filter(WaterQualityAnomaly.water_source_id == water_source_id)
+    if parameter:
+        q = q.filter(WaterQualityAnomaly.parameter == parameter)
+
+    rows = q.order_by(WaterQualityAnomaly.current_tested_at.desc()).limit(100).all()
+    return [serialize_anomaly(r) for r in rows]

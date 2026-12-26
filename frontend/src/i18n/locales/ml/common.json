@@ -1,0 +1,163 @@
+{
+  "brand": {
+    "name": "WaterCare AI",
+    "tagline": "സ്മാർട്ട് ജലഗുണനിലവാര പരിശോധന",
+    "headerBanner": "BIS IS 10500:2012 പരിശോധനാ സംവിധാനം • മോഡുലാർ ML സജ്ജം"
+  },
+  "language": {
+    "label": "ഭാഷ",
+    "english": "EN",
+    "malayalam": "മലയാളം",
+    "switchToEnglish": "ഭാഷ ഇംഗ്ലീഷിലേക്ക് മാറ്റുക",
+    "switchToMalayalam": "ഭാഷ മലയാളത്തിലേക്ക് മാറ്റുക"
+  },
+  "theme": {
+    "switcherLabel": "തീം മാറ്റം",
+    "switchToLight": "ലൈറ്റ് മോഡിലേക്ക് മാറ്റുക",
+    "switchToDark": "ഡാർക്ക് മോഡിലേക്ക് മാറ്റുക",
+    "lightMode": "ലൈറ്റ് മോഡ്",
+    "darkMode": "ഡാർക്ക് മോഡ്",
+    "light": "ലൈറ്റ്",
+    "dark": "ഡാർക്ക്"
+  },
+  "nav": {
+    "primaryLabel": "പ്രധാന മെനു",
+    "groups": {
+      "overview": "വർക്ക്സ്പേസ്",
+      "operations": "പരിശോധനയും ശുദ്ധീകരണവും",
+      "iot": "IoT & റിപ്പോർട്ടുകൾ",
+      "account": "അക്കൗണ്ട്",
+      "workspace": "വർക്ക്‌സ്‌പേസ്",
+      "waterManagement": "ജലപരിശോധന",
+      "treatment": "ശുദ്ധീകരണവും പുരോഗതിയും",
+      "devicesReports": "ഉപകരണങ്ങളും റിപ്പോർട്ടുകളും",
+      "settings": "ക്രമീകരണങ്ങൾ",
+      "platformAdmin": "പ്ലാറ്റ്‌ഫോം ഭരണനിർവ്വഹണം"
+    },
+    "sidebar": {
+      "overview": "അവലോകനം (Overview)",
+      "locationsBuildings": "സ്ഥലങ്ങളും കെട്ടിടങ്ങളും",
+      "usersMembers": "ഉപയോക്താക്കളും അംഗങ്ങളും",
+      "waterSources": "ജലസ്രോതസ്സുകൾ",
+      "waterTesting": "ജലഗുണനിലവാര പരിശോധന",
+      "waterTrends": "ജലഗുണനിലവാര പ്രവണതകൾ",
+      "testHistory": "പരിശോധനാ ചരിത്രം",
+      "aiRecommendations": "AI ശുപാർശകൾ",
+      "treatmentRecords": "ശുദ്ധീകരണ രേഖകൾ",
+      "treatmentVerification": "ശുദ്ധീകരണ സ്ഥിരീകരണം",
+      "iotMonitoring": "IoT നിരീക്ഷണം",
+      "deviceManagement": "ഉപകരണ നിയന്ത്രണം",
+      "reportsCertificates": "റിപ്പോർട്ടുകളും സർട്ടിഫിക്കറ്റുകളും",
+      "orgSettings": "സ്ഥാപന ക്രമീകരണങ്ങൾ",
+      "myAccount": "എന്റെ അക്കൗണ്ട്"
+    },
+    "expandSidebar": "സൈഡ്‌ബാർ വികസിപ്പിക്കുക",
+    "collapseSidebar": "സൈഡ്‌ബാർ ചുരുക്കുക",
+    "adminDashboard": "അഡ്മിൻ ഡാഷ്‌ബോർഡ്",
+    "ownerDashboard": "ഉടമസ്ഥ ഡാഷ്‌ബോർഡ്",
+    "tenantDashboard": "വാടകക്കാരൻ ഡാഷ്‌ബോർഡ്",
+    "houses": "വീടുകളും വസ്തുക്കളും",
+    "registerHouse": "വീട് രജിസ്റ്റർ ചെയ്യുക",
+    "waterTesting": "ജലപരിശോധന",
+    "treatments": "ജലശുദ്ധീകരണം",
+    "analytics": "ട്രെൻഡ് വിശകലനം",
+    "history": "മുൻകാല വിവരങ്ങൾ",
+    "iotMonitoring": "IoT നിരീക്ഷണം",
+    "iotDevices": "IoT ഉപകരണങ്ങൾ",
+    "reports": "പരിശോധനാ റിപ്പോർട്ടുകൾ",
+    "notifications": "അറിയിപ്പുകൾ",
+    "profile": "പ്രൊഫൈൽ",
+    "settings": "ക്രമീകരണങ്ങൾ",
+    "orgDashboard": "സ്ഥാപന ഡാഷ്‌ബോർഡ്",
+    "orgResources": "സൈറ്റുകൾ, സ്രോതസ്സുകൾ, ടാങ്കുകൾ",
+    "orgMembers": "അംഗങ്ങളും റോളുകളും",
+    "orgEnrollments": "പഞ്ചായത്ത് & പങ്കാളിത്തം",
+    "orgProfile": "സ്ഥാപന പ്രൊഫൈലും ഓഡിറ്റും",
+    "onboarding": "സ്ഥാപനം ചേരുക / രജിസ്റ്റർ ചെയ്യുക",
+    "superAdminConsole": "സൂപ്പർ അഡ്മിൻ കൺസോൾ",
+    "signOut": "ലോഗ് ഔട്ട്",
+    "openMenu": "മെനു തുറക്കുക",
+    "closeMenu": "മെനു അടയ്ക്കുക"
+  },
+  "actions": {
+    "save": "സേവ് ചെയ്യുക",
+    "saving": "സേവ് ചെയ്യുന്നു...",
+    "saveChanges": "മാറ്റങ്ങൾ സേവ് ചെയ്യുക",
+    "cancel": "റദ്ദാക്കുക",
+    "edit": "തിരുത്തുക",
+    "delete": "നീക്കം ചെയ്യുക",
+    "deleting": "നീക്കം ചെയ്യുന്നു...",
+    "submit": "സമർപ്പിക്കുക",
+    "search": "തിരയുക",
+    "filter": "ഫിൽട്ടർ",
+    "download": "ഡൗൺലോഡ്",
+    "upload": "അപ്‌ലോഡ്",
+    "back": "തിരികെ",
+    "viewDetails": "വിശദാംശങ്ങൾ കാണുക",
+    "viewAll": "എല്ലാം കാണുക",
+    "preview": "പ്രിവ്യൂ",
+    "close": "അടയ്ക്കുക",
+    "confirm": "സ്ഥിരീകരിക്കുക",
+    "approve": "അംഗീകരിക്കുക",
+    "reject": "നിരസിക്കുക",
+    "actions": "നടപടികൾ"
+  },
+  "status": {
+    "saving": "സേവ് ചെയ്യുന്നു..."
+  },
+  "states": {
+    "loading": "ലോഡ് ചെയ്യുന്നു...",
+    "noData": "വിവരങ്ങൾ ലഭ്യമല്ല.",
+    "error": "ഒരു പിശക് സംഭവിച്ചു.",
+    "success": "വിജയകരമായി പൂർത്തിയായി.",
+    "na": "ലഭ്യമല്ല",
+    "notSpecified": "വ്യക്തമാക്കിയിട്ടില്ല"
+  },
+  "roles": {
+    "admin": "അഡ്മിൻ",
+    "owner": "വീട്ടുടമ",
+    "tenant": "വാടകക്കാരൻ",
+    "system": "സിസ്റ്റം"
+  },
+  "screeningStatus": {
+    "acceptable": "സുരക്ഷിത പരിധിക്കുള്ളിൽ",
+    "attention": "ശ്രദ്ധ ആവശ്യമാണ്",
+    "outside": "അനുവദനീയ പരിധിക്ക് പുറത്താണ്"
+  },
+  "dataSource": {
+    "simulated": "സിമുലേറ്റഡ് (SIMULATED)",
+    "realIot": "യഥാർത്ഥ IoT (REAL IOT)",
+    "manual": "മാനുവൽ (MANUAL)",
+    "sampleTag": "(മാതൃക)"
+  },
+  "mlStatus": {
+    "available": "Random Forest വികസന മോഡൽ സജീവമാണ് (സ്വതന്ത്രമായി സാക്ഷ്യപ്പെടുത്തിയിട്ടില്ല)",
+    "pending": "ML മോഡൽ സംയോജനം കാത്തിരിക്കുന്നു"
+  },
+  "limitation": {
+    "prefix": "പരിശോധനാ പരിധിയും മുന്നറിയിപ്പും:",
+    "text": "ഈ വിലയിരുത്തൽ pH, കലക്കം (Turbidity), TDS എന്നിവയെ മാത്രം അടിസ്ഥാനമാക്കിയുള്ളതാണ്. സൂക്ഷ്മജീവികളോ മറ്റ് രാസമാലിന്യങ്ങളോ പരിശോധിച്ചിട്ടില്ല. ഈ റിപ്പോർട്ട് കുടിവെള്ളത്തിന്റെ പൂർണ്ണമായ സുരക്ഷ ഉറപ്പാക്കുന്നില്ല."
+  },
+  "waterSources": {
+    "Well": "കിണർ",
+    "Borewell": "കുഴൽക്കിണർ",
+    "Municipal supply": "മുനിസിപ്പൽ ജലവിതരണം",
+    "Water tank": "വാട്ടർ ടാങ്ക്",
+    "Other": "മറ്റുള്ളവ"
+  },
+  "parameters": {
+    "pH": "pH നില",
+    "Turbidity": "കലക്കം (Turbidity)",
+    "TDS": "ലയിച്ച ആകെ ഘനപദാർത്ഥങ്ങൾ (TDS)",
+    "Multiple Parameters": "ഒന്നിലധികം ഘടകങ്ങൾ",
+    "General": "പൊതുവായത്",
+    "None": "ഒന്നുമില്ല"
+  },
+  "units": {
+    "L": "ലി.",
+    "litres": "ലിറ്റർ",
+    "NTU": "NTU",
+    "ppm": "ppm",
+    "mgL": "mg/L"
+  }
+}

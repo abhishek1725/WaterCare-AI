@@ -16,12 +16,14 @@ def record_audit_log(
     entity_id: Optional[str] = None,
     actor_user_id: Optional[uuid.UUID] = None,
     actor_role: Optional[str] = None,
+    organization_id: Optional[uuid.UUID] = None,
     details: Optional[dict[str, Any]] = None,
     ip_address: Optional[str] = None,
 ) -> AuditLog:
     entry = AuditLog(
         actor_user_id=actor_user_id,
         actor_role=actor_role,
+        organization_id=organization_id,
         action=action,
         entity_type=entity_type,
         entity_id=entity_id,

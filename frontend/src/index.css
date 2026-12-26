@@ -2,20 +2,123 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: light;
+  --wc-bg-app: #f8fafc;
+  --wc-bg-surface: #ffffff;
+  --wc-bg-subtle: #f1f5f9;
+  --wc-border: #e2e8f0;
+  --wc-border-strong: #cbd5e1;
+  --wc-text-primary: #0f172a;
+  --wc-text-secondary: #475569;
+  --wc-text-muted: #64748b;
+  --wc-accent: #0284c7;
+  --wc-teal: #0d9488;
+}
+
+html.dark {
+  color-scheme: dark;
+  --wc-bg-app: #070d19;
+  --wc-bg-surface: #0f172a;
+  --wc-bg-subtle: #1e293b;
+  --wc-border: #1e293b;
+  --wc-border-strong: #334155;
+  --wc-text-primary: #f8fafc;
+  --wc-text-secondary: #cbd5e1;
+  --wc-text-muted: #94a3b8;
+  --wc-accent: #38bdf8;
+  --wc-teal: #2dd4bf;
+}
+
 @layer base {
   body {
-    font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    background-color: #f8fafc;
-    color: #0f172a;
+    font-family: "Inter", "Noto Sans Malayalam", "Nirmala UI", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background-color: var(--wc-bg-app);
+    color: var(--wc-text-primary);
+    transition: background-color 180ms ease, color 180ms ease;
   }
 }
 
-.water-gradient {
-  background: linear-gradient(135deg, #0284c7 0%, #0d9488 100%);
+@layer components {
+  .water-gradient {
+    background-image: linear-gradient(135deg, #0284c7 0%, #0d9488 100%);
+  }
+
+  .wc-card {
+    @apply bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-soft transition-colors duration-200;
+  }
+
+  .wc-card-spacious {
+    @apply wc-card p-6 sm:p-7;
+  }
+
+  .wc-page-title {
+    @apply text-[26px] sm:text-[30px] font-bold tracking-tight text-slate-900 dark:text-slate-100 leading-tight;
+  }
+
+  .wc-section-title {
+    @apply text-[19px] sm:text-[21px] font-bold tracking-tight text-slate-900 dark:text-slate-100;
+  }
+
+  .wc-card-hover {
+    @apply wc-card hover:border-water-300 dark:hover:border-water-700 hover:shadow-elevated transition-all duration-200;
+  }
+
+  .wc-card-muted {
+    @apply bg-slate-50/90 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 rounded-xl;
+  }
+
+  .wc-input {
+    @apply w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950/70 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-water-500/35 focus:border-water-500 dark:focus:border-water-400;
+  }
+
+  .wc-select {
+    @apply wc-input cursor-pointer;
+  }
+
+  .wc-label {
+    @apply block text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5;
+  }
+
+  .wc-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white water-gradient shadow-sm hover:opacity-95 active:scale-[0.99] transition-all disabled:opacity-60 disabled:cursor-not-allowed;
+  }
+
+  .wc-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-60;
+  }
+
+  .wc-table-wrap {
+    @apply overflow-x-auto;
+  }
+
+  .wc-table {
+    @apply w-full text-sm text-left;
+  }
+
+  .wc-table-head {
+    @apply bg-slate-50 dark:bg-slate-800/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800;
+  }
+
+  .wc-table-body {
+    @apply divide-y divide-slate-100 dark:divide-slate-800/80;
+  }
+
+  .wc-table-row {
+    @apply hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors;
+  }
 }
 
 .water-hero-bg {
-  background: radial-gradient(circle at top right, rgba(56, 189, 248, 0.16), transparent 45%),
-    radial-gradient(circle at bottom left, rgba(20, 184, 166, 0.14), transparent 45%),
-    linear-gradient(180deg, #f0f9ff 0%, #ffffff 100%);
+  background:
+    radial-gradient(ellipse 55% 50% at 82% 18%, rgba(14, 165, 233, 0.14), transparent 65%),
+    radial-gradient(ellipse 45% 45% at 14% 82%, rgba(20, 184, 166, 0.10), transparent 65%),
+    linear-gradient(180deg, #f0f9ff 0%, #f8fafc 62%, #ffffff 100%);
+}
+
+html.dark .water-hero-bg {
+  background:
+    radial-gradient(ellipse 55% 50% at 82% 18%, rgba(14, 165, 233, 0.16), transparent 65%),
+    radial-gradient(ellipse 45% 45% at 14% 82%, rgba(20, 184, 166, 0.12), transparent 65%),
+    linear-gradient(180deg, #071427 0%, #070d19 65%, #020617 100%);
 }

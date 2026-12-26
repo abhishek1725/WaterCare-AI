@@ -20,17 +20,27 @@ from app.core.config import get_settings  # noqa: E402
 
 get_settings.cache_clear()
 
+from app.core.security import rate_limiter  # noqa: E402
 from app.database.base import Base  # noqa: E402
-from app.database.session import engine  # noqa: E402
+from app.database.session import SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.ml.model_adapter import model_adapter  # noqa: E402
+from app.services.platform_seed_service import ensure_platform_catalog  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
 def reset_database():
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+    try:
+        ensure_platform_catalog(db)
+        db.commit()
+    finally:
+        db.close()
     model_adapter.reset_cache()
+    with rate_limiter._lock:
+        rate_limiter._buckets.clear()
     yield
 
 

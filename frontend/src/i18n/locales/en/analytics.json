@@ -1,0 +1,131 @@
+{
+  "trends": {
+    "title": "Water Quality Trend Analytics",
+    "subtitle": "Parameter-level historical graphs, BIS reference benchmarks, treatment effectiveness, and change detection",
+    "headingSimple": "Water Quality Trends",
+    "subtitleSimple": "Track changes in your water quality and understand how readings improve over time.",
+    "presets": {
+      "7d": "7 Days",
+      "30d": "30 Days",
+      "3m": "3 Months",
+      "6m": "6 Months",
+      "all": "All Time",
+      "custom": "Custom"
+    },
+    "filters": {
+      "locationLabel": "Location",
+      "advancedToggle": "Advanced Filters",
+      "property": "Property",
+      "allProperties": "All Authorized Properties",
+      "waterSource": "Water Source",
+      "allSources": "All Water Sources",
+      "testingMethod": "Testing Method",
+      "allMethods": "All Methods (Manual & IoT)",
+      "manualReadings": "Manual Readings",
+      "iotReadings": "IoT Sensor Readings",
+      "fromDate": "From Date",
+      "toDate": "To Date"
+    },
+    "kpi": {
+      "totalTests": "Total Tests Conducted",
+      "prevTest": "Prev test:",
+      "latestReadings": "Latest Readings",
+      "abnormalReadings": "Abnormal Readings",
+      "unresolvedWarnings": "Unresolved warnings:",
+      "trendDirection": "Trend Direction",
+      "overallStatus": "Overall Monitoring Status",
+      "noReadingsYet": "No water readings recorded yet"
+    },
+    "directions": {
+      "Improving": "Improving",
+      "Deteriorating": "Deteriorating",
+      "Stable": "Stable",
+      "Insufficient Data": "Insufficient Data"
+    },
+    "charts": {
+      "phTitle": "pH Level Over Time",
+      "phInfo": "Measures acidity or alkalinity. BIS acceptable drinking-water range is 6.5 to 8.5.",
+      "turbTitle": "Turbidity (NTU) Over Time",
+      "turbInfo": "Measures cloudiness from suspended particles. BIS acceptable limit is 1 NTU (permissible 5 NTU).",
+      "tdsTitle": "TDS (ppm) Over Time",
+      "tdsInfo": "Measures dissolved minerals and salts. BIS acceptable limit is 500 mg/L (permissible 2,000 mg/L).",
+      "whatItMeasures": "What this measures",
+      "bisTag": "BIS IS 10500:2012",
+      "empty": "No stored readings for selected filters.",
+      "emptyPeriod": "No water readings available for this period.",
+      "emptyPeriodHelp": "Conduct a manual or sensor-based water test to start seeing parameter trends over time.",
+      "conductTestCta": "Conduct a Water Test"
+    },
+    "stats": {
+      "title": "Parameter-Specific Statistical Analysis",
+      "latest": "Latest",
+      "previous": "Previous",
+      "diff": "Diff",
+      "min": "Min",
+      "max": "Max",
+      "average": "Average",
+      "bisAcceptable": "BIS Acceptable:",
+      "permissible": "Permissible:"
+    },
+    "effectiveness": {
+      "title": "Treatment Effectiveness Analytics (Before vs. After)",
+      "manageBtn": "Manage Treatments →",
+      "empty": "No post-treatment verification comparisons available in this scope yet.",
+      "postBisPrefix": "Post-Treatment BIS:",
+      "retestAdvised": "Follow-up Retest Advised",
+      "meetsAcceptable": "Meets Screened Acceptable Limits",
+      "closerToAcceptable": "Closer to acceptable"
+    },
+    "anomalies": {
+      "title": "Historical Water Quality Change Detections ({{count}})",
+      "empty": "No sudden parameter shifts or sensor anomalies detected for these filters.",
+      "prevPrefix": "Prev:",
+      "currPrefix": "Curr:",
+      "diffPrefix": "Diff:"
+    }
+  },
+  "history": {
+    "title": "Historical Water Readings",
+    "subtitle": "Immutable chronological log of every completed manual and IoT test with trend charts",
+    "granularities": {
+      "daily": "Daily",
+      "weekly": "Weekly",
+      "monthly": "Monthly"
+    },
+    "filters": {
+      "searchPlaceholder": "Search test code, location, source...",
+      "allHouses": "All Houses",
+      "allMethods": "All Methods",
+      "manual": "Manual",
+      "iot": "IoT",
+      "allDataSources": "All Data Sources",
+      "realIot": "Real IoT",
+      "simulated": "Simulated",
+      "allResults": "All Screening Results"
+    },
+    "charts": {
+      "trendTitle": "{{granularity}} Water-Quality Trend",
+      "emptyTrend": "No trend data for selected filters.",
+      "comparisonTitle": "Recent Parameter Comparison (TDS shown in ×100 ppm)",
+      "emptyComparison": "No comparison records yet.",
+      "avgPh": "Avg pH",
+      "turbidity": "Turbidity (NTU)",
+      "tds": "TDS (ppm)",
+      "tdsScaled": "TDS (×100 ppm)"
+    },
+    "table": {
+      "title": "Test Records ({{count}})",
+      "loading": "Loading history...",
+      "empty": "No matching water-quality tests found.",
+      "colCode": "Test Code",
+      "colHouse": "House",
+      "colSource": "Source",
+      "colReadings": "pH / Turb / TDS",
+      "colOrigin": "Data Origin",
+      "colAi": "AI Result",
+      "colResult": "Screening Result",
+      "colDate": "Date",
+      "pageLabel": "Page {{page}} of {{total}}"
+    }
+  }
+}
